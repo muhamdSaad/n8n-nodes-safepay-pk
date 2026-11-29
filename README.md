@@ -1,8 +1,19 @@
 # n8n-nodes-safepay-pk
 
-An n8n community node for accepting payments in Pakistan with [Safepay](https://getsafepay.com).
+[![npm version](https://img.shields.io/npm/v/n8n-nodes-safepay-pk.svg)](https://www.npmjs.com/package/n8n-nodes-safepay-pk)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-This is an unofficial community project. It is not affiliated with or endorsed by Safepay.
+An [n8n](https://n8n.io) community node for accepting payments in Pakistan with [Safepay](https://getsafepay.com). Create hosted checkout links, check payment status and start workflows from signed payment notifications.
+
+## Contents
+
+- [Installation](#installation)
+- [Credentials](#credentials)
+- [Safepay node](#safepay-node)
+- [Safepay Trigger node](#safepay-trigger-node)
+- [Verifying payments](#verifying-payments)
+- [Resources](#resources)
+- [License](#license)
 
 ## Installation
 
@@ -14,40 +25,94 @@ n8n-nodes-safepay-pk
 
 See the [n8n community nodes guide](https://docs.n8n.io/integrations/community-nodes/installation/) for details.
 
-## Operations
-
-### Safepay
-
-| Operation | Input | Output |
-|---|---|---|
-| Create Checkout Link | Amount, currency, order ID, success URL, cancel URL | `checkoutUrl`, `tracker` |
-| Get Payment Status | Tracker | `paid`, `state`, `amount`, `currency` |
-
-Enter amounts in normal units (`1500` means Rs 1,500). The node converts them for Safepay.
-
-Create Checkout Link only returns the link. Send it to your customer by email, WhatsApp or any other step in your workflow. The link expires after about an hour.
-
-### Safepay Trigger
-
-Starts a workflow on these events:
-
-- `payment.succeeded`
-- `payment.failed`
-
-The output contains `type`, `tracker`, `orderId` and the full `event` as sent by Safepay.
-
 ## Credentials
 
 Create a Safepay account, then copy your keys from the dashboard under **Developer → API**.
 
-| Field | Description |
-|---|---|
-| Environment | Sandbox or Production. Each has its own keys |
-| API Key (Public) | Your public API key |
-| Secret Key | Your secret API key |
-| Webhook Shared Secret | Only needed for the trigger |
+| Field | Required | Description |
+|---|---|---|
+| Environment | Yes | Sandbox or Production. Each environment has its own keys |
+| API Key (Public) | Yes | Your public API key |
+| Secret Key | Yes | Your secret API key |
+| Webhook Shared Secret | Trigger only | The shared secret from **Developer → Endpoints** |
 
-## Setting up the trigger
+## Safepay node
+
+### Create Checkout Link
+
+Creates a hosted payment page for a single order.
+
+| Parameter | Description |
+|---|---|
+| Amount | Amount in normal units (`1500` means Rs 1,500) |
+| Currency | `PKR` or `USD` |
+| Order ID | Your own order or invoice number |
+| Success URL | Where the customer goes after paying |
+| Cancel URL | Where the customer goes after cancelling |
+
+Example output:
+
+```json
+[
+  {
+    "checkoutUrl": "https://sandbox.api.getsafepay.com/embedded/?environment=sandbox&tracker=track_00000000-0000-0000-0000-000000000000&tbt=TOKEN&source=hosted&redirect_url=https%3A%2F%2Fexample.com%2Fsuccess&cancel_url=https%3A%2F%2Fexample.com%2Fcancel",
+    "tracker": "track_00000000-0000-0000-0000-000000000000",
+    "orderId": "ORDER-1001",
+    "amount": 1500,
+    "currency": "PKR",
+    "environment": "sandbox"
+  }
+]
+```
+
+The node returns the link without opening or sending it. Share it with your customer using any other node. The link expires after about an hour.
+
+### Get Payment Status
+
+Checks whether a payment has been completed.
+
+| Parameter | Description |
+|---|---|
+| Tracker | The `tracker` returned by Create Checkout Link |
+
+Example output for a completed payment:
+
+```json
+[
+  {
+    "paid": true,
+    "state": "TRACKER_ENDED",
+    "tracker": "track_00000000-0000-0000-0000-000000000000",
+    "amount": 1500,
+    "currency": "PKR",
+    "environment": "sandbox"
+  }
+]
+```
+
+Example output for an unpaid payment:
+
+```json
+[
+  {
+    "paid": false,
+    "state": "TRACKER_STARTED",
+    "tracker": "track_00000000-0000-0000-0000-000000000000",
+    "amount": 1500,
+    "currency": "PKR",
+    "environment": "sandbox"
+  }
+]
+```
+
+## Safepay Trigger node
+
+Starts a workflow when Safepay sends one of these events:
+
+- `payment.succeeded`
+- `payment.failed`
+
+### Setup
 
 1. Add **Safepay Trigger** to a workflow and copy its **Production URL**. The URL must be reachable from the internet over HTTPS.
 2. In Safepay, open **Developer → Endpoints** and add the URL.
@@ -57,25 +122,64 @@ Create a Safepay account, then copy your keys from the dashboard under **Develop
 
 Notifications with a missing or invalid signature are rejected with status `401`.
 
-## Before you deliver an order
+### Output
+
+`event` contains the full notification as sent by Safepay. The examples below are shortened and illustrative.
+
+`payment.succeeded`:
+
+```json
+[
+  {
+    "type": "payment.succeeded",
+    "tracker": "track_00000000-0000-0000-0000-000000000000",
+    "orderId": "ORDER-1001",
+    "event": {
+      "type": "payment.succeeded",
+      "version": "2.0.0",
+      "data": {
+        "tracker": "track_00000000-0000-0000-0000-000000000000",
+        "metadata": {
+          "order_id": "ORDER-1001"
+        }
+      }
+    }
+  }
+]
+```
+
+`payment.failed`:
+
+```json
+[
+  {
+    "type": "payment.failed",
+    "tracker": "track_00000000-0000-0000-0000-000000000000",
+    "orderId": "ORDER-1001",
+    "event": {
+      "type": "payment.failed",
+      "version": "2.0.0",
+      "data": {
+        "tracker": "track_00000000-0000-0000-0000-000000000000",
+        "category": "ERROR_CATEGORY",
+        "code": "ERROR_CODE",
+        "message": "Reason for the failure",
+        "metadata": {
+          "order_id": "ORDER-1001"
+        }
+      }
+    }
+  }
+]
+```
+
+## Verifying payments
+
+Before you deliver an order:
 
 - Confirm the payment with **Get Payment Status**. A visit to your success page is not proof of payment.
 - Check that the amount and currency match your order.
 - Record processed trackers. Safepay can send more than one notification for the same tracker.
-
-## Example workflows
-
-**Collect a payment**
-
-Form Trigger → Safepay (Create Checkout Link) → Send the link to the customer
-
-**Fulfil an order**
-
-Safepay Trigger → Safepay (Get Payment Status) → IF `paid` is true → Update your sheet → Send a receipt
-
-## Testing status
-
-Tested in the Safepay sandbox with PKR payments. Production payments and USD have not been tested.
 
 ## Resources
 
@@ -84,4 +188,4 @@ Tested in the Safepay sandbox with PKR payments. Production payments and USD hav
 
 ## License
 
-[MIT](LICENSE)
+MIT — see [LICENSE](LICENSE).
