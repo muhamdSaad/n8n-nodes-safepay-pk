@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/n8n-nodes-safepay-pk.svg)](https://www.npmjs.com/package/n8n-nodes-safepay-pk)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-An [n8n](https://n8n.io) community node for accepting payments in Pakistan with [Safepay](https://getsafepay.com). Create hosted checkout links, check payment status and start workflows from signed payment notifications.
+An [n8n](https://n8n.io) community node for accepting payments in Pakistan with [Safepay](https://getsafepay.com). Create hosted checkout links, manage payments, customers and subscriptions, and start workflows from signed Safepay events.
 
 ## Contents
 
@@ -37,6 +37,14 @@ Create a Safepay account, then copy your keys from the dashboard under **Develop
 | Webhook Shared Secret | Trigger only | The shared secret from **Developer → Endpoints** |
 
 ## Safepay node
+
+| Resource | Operations |
+|---|---|
+| Payment | Create Checkout Link, Get Payment Status, Refund, Void |
+| Customer | Create, Get |
+| Subscription | Create Checkout Link, Get, Pause, Resume, Cancel |
+
+> The node can be used as an AI agent tool. Review which operations an agent can reach before connecting it, because refunds, voids and cancellations change real payments in production.
 
 ### Create Checkout Link
 
@@ -105,18 +113,110 @@ Example output for an unpaid payment:
 ]
 ```
 
+### Refund
+
+Returns all or part of a payment to the customer. Safepay's documentation intends refunds for payments captured more than 24 hours earlier, and allows card refunds for up to 90 days.
+
+| Parameter | Description |
+|---|---|
+| Tracker | Tracker of the payment |
+| Amount | Amount to refund, in normal units |
+| Currency | Currency of the payment |
+
+Illustrative output:
+
+```json
+[
+  {
+    "tracker": "track_00000000-0000-0000-0000-000000000000",
+    "state": "TRACKER_PARTIAL_REFUND",
+    "refundAmount": 500,
+    "currency": "PKR",
+    "environment": "sandbox"
+  }
+]
+```
+
+### Void
+
+Stops a recent payment from being settled. A void may not take effect if settlement has already run.
+
+| Parameter | Description |
+|---|---|
+| Tracker | Tracker of the payment |
+| Void Type | **Payment** for a payment authorized and captured together, **Capture** for a separate capture |
+
+Illustrative output:
+
+```json
+[
+  {
+    "tracker": "track_00000000-0000-0000-0000-000000000000",
+    "state": "TRACKER_VOIDED",
+    "environment": "sandbox"
+  }
+]
+```
+
+### Customers
+
+| Operation | Parameters |
+|---|---|
+| Create | First Name, Last Name, Email, Phone Number, Country |
+| Get | Customer ID |
+
+Both return the customer data sent by Safepay, plus `environment`.
+
+### Subscriptions
+
+| Operation | Parameters | Result |
+|---|---|---|
+| Create Checkout Link | Plan ID, Success URL, Cancel URL, Reference (optional) | A link where a customer subscribes to the plan |
+| Get | Subscription ID | Subscription data |
+| Pause | Subscription ID, Pause Behavior | Pauses payment collection |
+| Resume | Subscription ID | Resumes a paused subscription |
+| Cancel | Subscription ID | Cancels immediately. A canceled subscription cannot be resumed |
+
+Create plans in Safepay first, then use the plan ID here. Operations other than Create Checkout Link return the data sent by Safepay, plus `environment`.
+
+Illustrative output of Create Checkout Link:
+
+```json
+[
+  {
+    "checkoutUrl": "https://sandbox.api.getsafepay.com/checkout/subscribe?env=sandbox&plan_id=plan_00000000&auth_token=TOKEN&cancel_url=https%3A%2F%2Fexample.com%2Fcancel&redirect_url=https%3A%2F%2Fexample.com%2Fsuccess",
+    "planId": "plan_00000000",
+    "reference": null,
+    "environment": "sandbox"
+  }
+]
+```
+
 ## Safepay Trigger node
 
-Starts a workflow when Safepay sends one of these events:
+Starts a workflow when Safepay sends one of the selected events. `payment.succeeded` is selected by default.
 
-- `payment.succeeded`
-- `payment.failed`
+| Event | Sent when |
+|---|---|
+| `payment.succeeded` | A payment is completed |
+| `payment.failed` | A payment attempt fails |
+| `payment.refunded` | A payment is refunded |
+| `void.succeeded` | A transaction is voided |
+| `authorization.succeeded` | An amount is authorized. This is not a completed payment |
+| `authorization.reversed` | An authorization is reversed |
+| `subscription.created` | A subscription is created |
+| `subscription.payment.succeeded` | A subscription charge succeeds |
+| `subscription.payment.failed` | A subscription charge fails |
+| `subscription.paused` | A subscription is paused |
+| `subscription.resumed` | A subscription is resumed |
+| `subscription.canceled` | A subscription is canceled |
+| `subscription.ended` | A subscription ends |
 
 ### Setup
 
 1. Add **Safepay Trigger** to a workflow and copy its **Production URL**. The URL must be reachable from the internet over HTTPS.
 2. In Safepay, open **Developer → Endpoints** and add the URL.
-3. Open the endpoint's subscriptions and select `payment.succeeded` and `payment.failed` (version 2.0.0).
+3. Open the endpoint's subscriptions and select the same events as in the node (version 2.0.0).
 4. Click **View shared secret** and save it in the n8n credential.
 5. Publish the workflow.
 
@@ -124,7 +224,19 @@ Notifications with a missing or invalid signature are rejected with status `401`
 
 ### Output
 
-`event` contains the full notification as sent by Safepay. The examples below are shortened and illustrative.
+Every event returns the same top-level fields. A field is `null` when the event does not include it.
+
+| Field | Description |
+|---|---|
+| `type` | Event name |
+| `tracker` | Payment tracker |
+| `orderId` | Your order ID, when Safepay includes it |
+| `subscriptionId` | Subscription ID, for subscription events |
+| `planId` | Subscription plan ID |
+| `customerEmail` | Customer email address |
+| `event` | The full notification as sent by Safepay. Amounts inside it are not converted |
+
+The examples below are shortened and illustrative.
 
 `payment.succeeded`:
 
@@ -134,6 +246,9 @@ Notifications with a missing or invalid signature are rejected with status `401`
     "type": "payment.succeeded",
     "tracker": "track_00000000-0000-0000-0000-000000000000",
     "orderId": "ORDER-1001",
+    "subscriptionId": null,
+    "planId": null,
+    "customerEmail": "customer@example.com",
     "event": {
       "type": "payment.succeeded",
       "version": "2.0.0",
@@ -156,6 +271,9 @@ Notifications with a missing or invalid signature are rejected with status `401`
     "type": "payment.failed",
     "tracker": "track_00000000-0000-0000-0000-000000000000",
     "orderId": "ORDER-1001",
+    "subscriptionId": null,
+    "planId": null,
+    "customerEmail": "customer@example.com",
     "event": {
       "type": "payment.failed",
       "version": "2.0.0",
@@ -167,6 +285,31 @@ Notifications with a missing or invalid signature are rejected with status `401`
         "metadata": {
           "order_id": "ORDER-1001"
         }
+      }
+    }
+  }
+]
+```
+
+`subscription.payment.succeeded`:
+
+```json
+[
+  {
+    "type": "subscription.payment.succeeded",
+    "tracker": null,
+    "orderId": null,
+    "subscriptionId": "sub_00000000-0000-0000-0000-000000000000",
+    "planId": "plan_00000000-0000-0000-0000-000000000000",
+    "customerEmail": "customer@example.com",
+    "event": {
+      "type": "subscription.payment.succeeded",
+      "version": "2.0.0",
+      "data": {
+        "id": "sub_00000000-0000-0000-0000-000000000000",
+        "plan_id": "plan_00000000-0000-0000-0000-000000000000",
+        "customer_email": "customer@example.com",
+        "status": "ACTIVE"
       }
     }
   }
