@@ -37,8 +37,9 @@ export class SafepayTrigger implements INodeType {
 		},
 		group: ['trigger'],
 		version: 1,
-		subtitle: '={{$parameter["events"].join(", ")}}',
-		description: 'Starts a workflow when Safepay sends a payment notification',
+		subtitle:
+			'={{$parameter["events"].length === 1 ? $parameter["events"][0] : $parameter["events"].length + " events"}}',
+		description: 'Starts a workflow when Safepay sends a payment or subscription event',
 		defaults: {
 			name: 'Safepay Trigger',
 		},
@@ -66,8 +67,19 @@ export class SafepayTrigger implements INodeType {
 				name: 'events',
 				type: 'multiOptions',
 				options: [
+					{ name: 'Authorization Reversed', value: 'authorization.reversed' },
+					{ name: 'Authorization Succeeded', value: 'authorization.succeeded' },
 					{ name: 'Payment Failed', value: 'payment.failed' },
+					{ name: 'Payment Refunded', value: 'payment.refunded' },
 					{ name: 'Payment Succeeded', value: 'payment.succeeded' },
+					{ name: 'Subscription Canceled', value: 'subscription.canceled' },
+					{ name: 'Subscription Created', value: 'subscription.created' },
+					{ name: 'Subscription Ended', value: 'subscription.ended' },
+					{ name: 'Subscription Paused', value: 'subscription.paused' },
+					{ name: 'Subscription Payment Failed', value: 'subscription.payment.failed' },
+					{ name: 'Subscription Payment Succeeded', value: 'subscription.payment.succeeded' },
+					{ name: 'Subscription Resumed', value: 'subscription.resumed' },
+					{ name: 'Void Succeeded', value: 'void.succeeded' },
 				],
 				default: ['payment.succeeded'],
 				required: true,
@@ -121,12 +133,18 @@ export class SafepayTrigger implements INodeType {
 		const data = (body.data ?? {}) as IDataObject;
 		const metadata = data.metadata as IDataObject | undefined;
 
+		// Subscription events identify the subscription by data.id
+		const isSubscription = (body.type as string).startsWith('subscription.');
+
 		return {
 			workflowData: [
 				this.helpers.returnJsonArray({
 					type: body.type,
 					tracker: data.tracker ?? null,
 					orderId: metadata?.order_id ?? null,
+					subscriptionId: isSubscription ? (data.id ?? null) : null,
+					planId: data.plan_id ?? null,
+					customerEmail: data.customer_email ?? null,
 					event: body,
 				}),
 			],
