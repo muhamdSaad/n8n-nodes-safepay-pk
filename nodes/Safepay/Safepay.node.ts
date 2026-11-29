@@ -11,6 +11,16 @@ import {
 	NodeApiError,
 } from 'n8n-workflow';
 
+const SUBSCRIPTION_ACTIONS = [
+	'cancelSubscription',
+	'getSubscription',
+	'pauseSubscription',
+	'resumeSubscription',
+];
+
+const toQuery = (parameters: string[][]) =>
+	parameters.map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
+
 export class Safepay implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Safepay',
@@ -19,7 +29,7 @@ export class Safepay implements INodeType {
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"]}}',
-		description: 'Accept payments in Pakistan with Safepay',
+		description: 'Accept and manage payments in Pakistan with Safepay',
 		defaults: {
 			name: 'Safepay',
 		},
@@ -29,10 +39,45 @@ export class Safepay implements INodeType {
 		credentials: [{ name: 'safepayApi', required: true }],
 		properties: [
 			{
+				displayName: 'Resource',
+				name: 'resource',
+				type: 'options',
+				noDataExpression: true,
+				options: [
+					{ name: 'Customer', value: 'customer' },
+					{ name: 'Payment', value: 'payment' },
+					{ name: 'Subscription', value: 'subscription' },
+				],
+				default: 'payment',
+			},
+			{
 				displayName: 'Operation',
 				name: 'operation',
 				type: 'options',
 				noDataExpression: true,
+				displayOptions: { show: { resource: ['customer'] } },
+				options: [
+					{
+						name: 'Create',
+						value: 'createCustomer',
+						action: 'Create a customer',
+						description: 'Create a new customer',
+					},
+					{
+						name: 'Get',
+						value: 'getCustomer',
+						action: 'Get a customer',
+						description: 'Get the details of a customer',
+					},
+				],
+				default: 'createCustomer',
+			},
+			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: true,
+				displayOptions: { show: { resource: ['payment'] } },
 				options: [
 					{
 						name: 'Create Checkout Link',
@@ -46,8 +91,60 @@ export class Safepay implements INodeType {
 						action: 'Get a payment status',
 						description: 'Check whether a payment has been completed',
 					},
+					{
+						name: 'Refund',
+						value: 'refundPayment',
+						action: 'Refund a payment',
+						description: 'Return all or part of a payment to the customer',
+					},
+					{
+						name: 'Void',
+						value: 'voidPayment',
+						action: 'Void a payment',
+						description: 'Stop a recent payment from being settled',
+					},
 				],
 				default: 'createCheckoutLink',
+			},
+			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: true,
+				displayOptions: { show: { resource: ['subscription'] } },
+				options: [
+					{
+						name: 'Cancel',
+						value: 'cancelSubscription',
+						action: 'Cancel a subscription',
+						description: 'Permanently cancel a subscription',
+					},
+					{
+						name: 'Create Checkout Link',
+						value: 'createSubscriptionLink',
+						action: 'Create a subscription checkout link',
+						description: 'Create a link where a customer can subscribe to a plan',
+					},
+					{
+						name: 'Get',
+						value: 'getSubscription',
+						action: 'Get a subscription',
+						description: 'Get the details of a subscription',
+					},
+					{
+						name: 'Pause',
+						value: 'pauseSubscription',
+						action: 'Pause a subscription',
+						description: 'Pause payment collection for a subscription',
+					},
+					{
+						name: 'Resume',
+						value: 'resumeSubscription',
+						action: 'Resume a subscription',
+						description: 'Resume a paused subscription',
+					},
+				],
+				default: 'createSubscriptionLink',
 			},
 			{
 				displayName: 'Amount',
@@ -57,7 +154,7 @@ export class Safepay implements INodeType {
 				default: 0,
 				required: true,
 				description: 'Amount in normal units, for example 1500 for Rs 1,500',
-				displayOptions: { show: { operation: ['createCheckoutLink'] } },
+				displayOptions: { show: { operation: ['createCheckoutLink', 'refundPayment'] } },
 			},
 			{
 				displayName: 'Currency',
@@ -68,7 +165,7 @@ export class Safepay implements INodeType {
 					{ name: 'USD', value: 'USD' },
 				],
 				default: 'PKR',
-				displayOptions: { show: { operation: ['createCheckoutLink'] } },
+				displayOptions: { show: { operation: ['createCheckoutLink', 'refundPayment'] } },
 			},
 			{
 				displayName: 'Order ID',
@@ -83,21 +180,21 @@ export class Safepay implements INodeType {
 				displayName: 'Success URL',
 				name: 'redirectUrl',
 				type: 'string',
-				default: '',
+				default: 'https://example.com/success',
 				required: true,
 				placeholder: 'https://example.com/success',
 				description: 'Where the customer goes after paying',
-				displayOptions: { show: { operation: ['createCheckoutLink'] } },
+				displayOptions: { show: { operation: ['createCheckoutLink', 'createSubscriptionLink'] } },
 			},
 			{
 				displayName: 'Cancel URL',
 				name: 'cancelUrl',
 				type: 'string',
-				default: '',
+				default: 'https://example.com/cancel',
 				required: true,
 				placeholder: 'https://example.com/cancel',
 				description: 'Where the customer goes after cancelling',
-				displayOptions: { show: { operation: ['createCheckoutLink'] } },
+				displayOptions: { show: { operation: ['createCheckoutLink', 'createSubscriptionLink'] } },
 			},
 			{
 				displayName: 'Tracker',
@@ -107,7 +204,116 @@ export class Safepay implements INodeType {
 				required: true,
 				placeholder: 'track_...',
 				description: 'The tracker returned by Create Checkout Link',
-				displayOptions: { show: { operation: ['getPaymentStatus'] } },
+				displayOptions: {
+					show: { operation: ['getPaymentStatus', 'refundPayment', 'voidPayment'] },
+				},
+			},
+			{
+				displayName: 'Void Type',
+				name: 'voidKind',
+				type: 'options',
+				options: [
+					{ name: 'Capture', value: 'VOID_CAPTURE', description: 'Void a separate capture' },
+					{
+						name: 'Payment',
+						value: 'VOID_PAYMENT',
+						description: 'Void a payment that was authorized and captured together',
+					},
+				],
+				default: 'VOID_PAYMENT',
+				displayOptions: { show: { operation: ['voidPayment'] } },
+			},
+			{
+				displayName: 'Customer ID',
+				name: 'customerId',
+				type: 'string',
+				default: '',
+				required: true,
+				placeholder: 'cus_...',
+				displayOptions: { show: { operation: ['getCustomer'] } },
+			},
+			{
+				displayName: 'First Name',
+				name: 'firstName',
+				type: 'string',
+				default: '',
+				required: true,
+				displayOptions: { show: { operation: ['createCustomer'] } },
+			},
+			{
+				displayName: 'Last Name',
+				name: 'lastName',
+				type: 'string',
+				default: '',
+				required: true,
+				displayOptions: { show: { operation: ['createCustomer'] } },
+			},
+			{
+				displayName: 'Email',
+				name: 'email',
+				type: 'string',
+				default: '',
+				required: true,
+				placeholder: 'name@email.com',
+				displayOptions: { show: { operation: ['createCustomer'] } },
+			},
+			{
+				displayName: 'Phone Number',
+				name: 'phoneNumber',
+				type: 'string',
+				default: '',
+				required: true,
+				placeholder: '+923001234567',
+				displayOptions: { show: { operation: ['createCustomer'] } },
+			},
+			{
+				displayName: 'Country',
+				name: 'country',
+				type: 'string',
+				default: 'PK',
+				required: true,
+				description: 'Two-letter country code',
+				displayOptions: { show: { operation: ['createCustomer'] } },
+			},
+			{
+				displayName: 'Plan ID',
+				name: 'planId',
+				type: 'string',
+				default: '',
+				required: true,
+				placeholder: 'plan_...',
+				description: 'The ID of a plan created in Safepay',
+				displayOptions: { show: { operation: ['createSubscriptionLink'] } },
+			},
+			{
+				displayName: 'Reference',
+				name: 'reference',
+				type: 'string',
+				default: '',
+				description: 'Your own ID for matching this subscription later',
+				displayOptions: { show: { operation: ['createSubscriptionLink'] } },
+			},
+			{
+				displayName: 'Subscription ID',
+				name: 'subscriptionId',
+				type: 'string',
+				default: '',
+				required: true,
+				placeholder: 'sub_...',
+				displayOptions: { show: { operation: SUBSCRIPTION_ACTIONS } },
+			},
+			{
+				displayName: 'Pause Behavior',
+				name: 'pauseBehavior',
+				type: 'options',
+				options: [
+					{ name: 'Keep as Ready', value: 'KEEP_AS_READY' },
+					{ name: 'Mark Uncollectible', value: 'MARK_UNCOLLECTIBLE' },
+					{ name: 'Mark Void', value: 'MARK_VOID' },
+				],
+				default: 'KEEP_AS_READY',
+				description: 'How Safepay treats payments while the subscription is paused',
+				displayOptions: { show: { operation: ['pauseSubscription'] } },
 			},
 		],
 	};
@@ -125,12 +331,19 @@ export class Safepay implements INodeType {
 		const checkoutUrl = isProduction
 			? 'https://getsafepay.com/embedded/'
 			: 'https://sandbox.api.getsafepay.com/embedded/';
+		const subscribeUrl = isProduction
+			? 'https://getsafepay.com/checkout/subscribe'
+			: 'https://sandbox.api.getsafepay.com/checkout/subscribe';
 
 		for (let i = 0; i < items.length; i++) {
 			try {
 				const operation = this.getNodeParameter('operation', i) as string;
 
-				const request = async (method: 'GET' | 'POST', path: string, body?: IDataObject) => {
+				const request = async (
+					method: 'GET' | 'POST' | 'PUT',
+					path: string,
+					body?: IDataObject,
+				) => {
 					const options: IHttpRequestOptions = {
 						method,
 						url: `${apiUrl}${path}`,
@@ -148,12 +361,155 @@ export class Safepay implements INodeType {
 					}
 				};
 
-				if (operation === 'getPaymentStatus') {
-					const trackerToken = (this.getNodeParameter('tracker', i) as string).trim();
-					const response = await request(
-						'GET',
-						`/reporter/api/v1/payments/${encodeURIComponent(trackerToken)}`,
+				const text = (name: string) => (this.getNodeParameter(name, i, '') as string).trim();
+
+				// An empty ID would point the request at a different endpoint
+				const id = (name: string, label: string) => {
+					const value = text(name);
+					if (!value) {
+						throw new NodeOperationError(this.getNode(), `${label} is required`, { itemIndex: i });
+					}
+					return encodeURIComponent(value);
+				};
+
+				const positiveAmount = () => {
+					const value = this.getNodeParameter('amount', i) as number;
+					if (!(value > 0)) {
+						throw new NodeOperationError(this.getNode(), 'Amount must be greater than 0', {
+							itemIndex: i,
+						});
+					}
+					return value;
+				};
+
+				// Returns the data object of a Safepay response as the output item
+				const output = (response: IDataObject) => {
+					const data = response?.data ?? response;
+					const isObject = typeof data === 'object' && data !== null && !Array.isArray(data);
+					returnData.push({
+						json: isObject ? { ...(data as IDataObject), environment } : { data, environment },
+						pairedItem: { item: i },
+					});
+				};
+
+				if (operation === 'createCustomer') {
+					output(
+						await request('POST', '/user/customers/v1/', {
+							first_name: text('firstName'),
+							last_name: text('lastName'),
+							email: text('email'),
+							phone_number: text('phoneNumber'),
+							country: text('country').toUpperCase(),
+							is_guest: false,
+						}),
 					);
+					continue;
+				}
+
+				if (operation === 'getCustomer') {
+					const customerId = id('customerId', 'Customer ID');
+					output(await request('GET', `/user/customers/v1/${customerId}`));
+					continue;
+				}
+
+				if (SUBSCRIPTION_ACTIONS.includes(operation)) {
+					const path = `/client/subscriptions/v1/${id('subscriptionId', 'Subscription ID')}`;
+
+					if (operation === 'getSubscription') {
+						output(await request('GET', path));
+					} else if (operation === 'cancelSubscription') {
+						output(await request('POST', `${path}/cancel`, {}));
+					} else if (operation === 'resumeSubscription') {
+						output(await request('PUT', `${path}/resumption`, {}));
+					} else {
+						const behavior = this.getNodeParameter('pauseBehavior', i) as string;
+						output(
+							await request('PUT', path, {
+								pause_collection: { payment_collection_behavior: behavior },
+							}),
+						);
+					}
+					continue;
+				}
+
+				if (operation === 'createSubscriptionLink') {
+					const planId = text('planId');
+					const reference = text('reference');
+					const redirectUrl = text('redirectUrl');
+					const cancelUrl = text('cancelUrl');
+
+					const passport = await request('POST', '/client/passport/v1/token');
+					const tbt = passport.data as string | undefined;
+					if (!planId || !tbt) {
+						throw new NodeOperationError(
+							this.getNode(),
+							'A Plan ID and a Safepay authentication token are required',
+							{ itemIndex: i },
+						);
+					}
+
+					const parameters = [
+						['env', environment],
+						['plan_id', planId],
+						['auth_token', tbt],
+						['cancel_url', cancelUrl],
+						['redirect_url', redirectUrl],
+					];
+					if (reference) parameters.push(['reference', reference]);
+
+					returnData.push({
+						json: {
+							checkoutUrl: `${subscribeUrl}?${toQuery(parameters)}`,
+							planId,
+							reference: reference || null,
+							environment,
+						},
+						pairedItem: { item: i },
+					});
+					continue;
+				}
+
+				if (operation === 'refundPayment' || operation === 'voidPayment') {
+					const trackerId = id('tracker', 'Tracker');
+					let payload: IDataObject;
+
+					if (operation === 'refundPayment') {
+						payload = {
+							currency: this.getNodeParameter('currency', i) as string,
+							// Safepay expects the lowest denomination (paisa or cents)
+							amount: Math.round(positiveAmount() * 100),
+						};
+					} else {
+						payload = { kind: this.getNodeParameter('voidKind', i) as string };
+					}
+
+					const action = operation === 'refundPayment' ? 'refund' : 'void';
+					const response = await request('POST', `/order/payments/v3/${trackerId}/${action}`, {
+						payload,
+					});
+					const data = response.data as IDataObject | undefined;
+					const details = (data?.tracker ?? data) as IDataObject | undefined;
+
+					returnData.push({
+						json: {
+							tracker: text('tracker'),
+							state: details?.state ?? null,
+							...(operation === 'refundPayment'
+								? {
+									refundAmount: this.getNodeParameter('amount', i) as number,
+									currency: payload.currency,
+								}
+								: {}),
+							environment,
+						},
+						pairedItem: { item: i },
+					});
+					continue;
+				}
+
+				if (operation === 'getPaymentStatus') {
+					const trackerId = id('tracker', 'Tracker');
+					const response = await request('GET', `/reporter/api/v1/payments/${trackerId}`);
 					const data = response.data as IDataObject | undefined;
 					const details = (data?.tracker ?? data) as IDataObject | undefined;
 
@@ -170,7 +526,7 @@ export class Safepay implements INodeType {
 						json: {
 							paid: details.state === 'TRACKER_ENDED',
 							state: details.state,
-							tracker: trackerToken,
+							tracker: text('tracker'),
 							// Converted back from the lowest denomination
 							amount: typeof quote?.amount === 'number' ? quote.amount / 100 : null,
 							currency: quote?.currency ?? null,
@@ -181,17 +537,11 @@ export class Safepay implements INodeType {
 					continue;
 				}
 
-				const amount = this.getNodeParameter('amount', i) as number;
+				const amount = positiveAmount();
 				const currency = this.getNodeParameter('currency', i) as string;
 				const orderId = this.getNodeParameter('orderId', i) as string;
 				const redirectUrl = this.getNodeParameter('redirectUrl', i) as string;
 				const cancelUrl = this.getNodeParameter('cancelUrl', i) as string;
-
-				if (!(amount > 0)) {
-					throw new NodeOperationError(this.getNode(), 'Amount must be greater than 0', {
-						itemIndex: i,
-					});
-				}
 
 				// 1. Create the payment session (tracker)
 				const session = await request('POST', '/order/payments/v3/', {
@@ -220,16 +570,14 @@ export class Safepay implements INodeType {
 				}
 
 				// 3. Build the hosted checkout URL
-				const query = [
+				const query = toQuery([
 					['environment', environment],
 					['tracker', tracker],
 					['tbt', tbt],
 					['source', 'hosted'],
 					['redirect_url', redirectUrl],
 					['cancel_url', cancelUrl],
-				]
-					.map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
-					.join('&');
+				]);
 
 				returnData.push({
 					json: {
