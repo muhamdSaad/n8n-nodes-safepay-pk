@@ -15,6 +15,9 @@
         "type": "git",
         "url": "https://github.com/muhamdSaad/n8n-nodes-safepay-pk.git"
     },
+    "publishConfig": {
+        "access": "public"
+    },
     "scripts": {
         "build": "n8n-node build",
         "build:watch": "tsc --watch",
