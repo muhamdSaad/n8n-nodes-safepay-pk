@@ -52,8 +52,8 @@ Creates a hosted payment page for a single order.
 
 | Parameter | Description |
 |---|---|
-| Amount | Amount in normal units (`1500` means Rs 1,500) |
-| Currency | `PKR` or `USD` |
+| Amount | Amount in normal units (`1500` means Rs 1,500 and so on) |
+| Currency | `PKR`, `USD`, `AED`, `SAR`, `GBP`, `EUR` or `CAD`. Your Safepay account must support the one you choose |
 | Order ID | Your own order or invoice number |
 | Success URL | Where the customer goes after paying |
 | Cancel URL | Where the customer goes after cancelling |
