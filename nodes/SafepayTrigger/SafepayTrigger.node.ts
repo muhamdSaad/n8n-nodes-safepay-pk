@@ -69,6 +69,9 @@ export class SafepayTrigger implements INodeType {
 				options: [
 					{ name: 'Authorization Reversed', value: 'authorization.reversed' },
 					{ name: 'Authorization Succeeded', value: 'authorization.succeeded' },
+					{ name: 'Payment Dispute Lost', value: 'payment.dispute.lost' },
+					{ name: 'Payment Dispute Won', value: 'payment.dispute.won' },
+					{ name: 'Payment Disputed', value: 'payment.disputed' },
 					{ name: 'Payment Failed', value: 'payment.failed' },
 					{ name: 'Payment Refunded', value: 'payment.refunded' },
 					{ name: 'Payment Succeeded', value: 'payment.succeeded' },
@@ -79,6 +82,8 @@ export class SafepayTrigger implements INodeType {
 					{ name: 'Subscription Payment Failed', value: 'subscription.payment.failed' },
 					{ name: 'Subscription Payment Succeeded', value: 'subscription.payment.succeeded' },
 					{ name: 'Subscription Resumed', value: 'subscription.resumed' },
+					{ name: 'Subscription Unpaid', value: 'subscription.unpaid' },
+					{ name: 'Subscription Updated', value: 'subscription.updated' },
 					{ name: 'Void Succeeded', value: 'void.succeeded' },
 				],
 				default: ['payment.succeeded'],
