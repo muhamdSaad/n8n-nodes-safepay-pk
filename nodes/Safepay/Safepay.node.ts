@@ -366,7 +366,7 @@ export class Safepay implements INodeType {
 					}
 				};
 
-				const text = (name: string) => (this.getNodeParameter(name, i, '') as string).trim();
+				const text = (name: string) => String(this.getNodeParameter(name, i, '')).trim();
 
 				// An empty ID would point the request at a different endpoint
 				const id = (name: string, label: string) => {
@@ -544,9 +544,9 @@ export class Safepay implements INodeType {
 
 				const amount = positiveAmount();
 				const currency = this.getNodeParameter('currency', i) as string;
-				const orderId = this.getNodeParameter('orderId', i) as string;
-				const redirectUrl = this.getNodeParameter('redirectUrl', i) as string;
-				const cancelUrl = this.getNodeParameter('cancelUrl', i) as string;
+				const orderId = text('orderId');
+				const redirectUrl = text('redirectUrl');
+				const cancelUrl = text('cancelUrl');
 
 				// 1. Create the payment session (tracker)
 				const session = await request('POST', '/order/payments/v3/', {
