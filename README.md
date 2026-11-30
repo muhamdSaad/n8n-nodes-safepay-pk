@@ -201,10 +201,15 @@ Starts a workflow when Safepay sends one of the selected events. `payment.succee
 | `payment.succeeded` | A payment is completed |
 | `payment.failed` | A payment attempt fails |
 | `payment.refunded` | A payment is refunded |
+| `payment.disputed` | A payment is marked as disputed |
+| `payment.dispute.won` | You win a dispute |
+| `payment.dispute.lost` | You lose a dispute |
 | `void.succeeded` | A transaction is voided |
 | `authorization.succeeded` | An amount is authorized. This is not a completed payment |
 | `authorization.reversed` | An authorization is reversed |
 | `subscription.created` | A subscription is created |
+| `subscription.updated` | A subscription is updated |
+| `subscription.unpaid` | A subscription cycle is marked as unpaid |
 | `subscription.payment.succeeded` | A subscription charge succeeds |
 | `subscription.payment.failed` | A subscription charge fails |
 | `subscription.paused` | A subscription is paused |
