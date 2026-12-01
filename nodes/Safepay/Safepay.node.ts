@@ -25,6 +25,8 @@ const REJECTION_REASONS: Record<string, string> = {
 	TRACKER_VOIDED: 'The payment has already been voided',
 };
 
+const EMPTY_JSON = { body: '{}', headers: { 'Content-Type': 'application/json' } };
+
 const toQuery = (parameters: string[][]) =>
 	parameters.map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
 
@@ -190,11 +192,11 @@ export class Safepay implements INodeType {
 			},
 			{
 				displayName: 'Customer ID',
-				name: 'customerId',
+				name: 'checkoutCustomerId',
 				type: 'string',
 				default: '',
 				placeholder: 'cus_...',
-				description: 'Optional. The ID returned by Create Customer, to attach the payment to that customer.',
+				description: "Pre-fills the checkout page with this saved customer's details",
 				displayOptions: { show: { operation: ['createCheckoutLink'] } },
 			},
 			{
@@ -683,9 +685,9 @@ export class Safepay implements INodeType {
 					if (operation === 'getSubscription') {
 						output(await request('GET', path));
 					} else if (operation === 'cancelSubscription') {
-						output(await request('POST', `${path}/cancel`, {}));
+						output(await request('POST', `${path}/cancel`, undefined, EMPTY_JSON));
 					} else if (operation === 'resumeSubscription') {
-						output(await request('PUT', `${path}/resumption`, {}));
+						output(await request('PUT', `${path}/resumption`, undefined, EMPTY_JSON));
 					} else {
 						const behavior = this.getNodeParameter('pauseBehavior', i) as string;
 						output(
@@ -846,9 +848,10 @@ export class Safepay implements INodeType {
 				const amount = positiveAmount();
 				const currency = this.getNodeParameter('currency', i) as string;
 				const orderId = text('orderId');
-				const customerId = text('customerId');
 				const redirectUrl = text('redirectUrl');
 				const cancelUrl = text('cancelUrl');
+				// Optional: links a saved customer to the payment
+				const customerId = text('checkoutCustomerId');
 
 				// 1. Create the payment session (tracker)
 				const session = await request('POST', '/order/payments/v3/', {
@@ -859,6 +862,7 @@ export class Safepay implements INodeType {
 					// Safepay expects the lowest denomination (paisa or cents)
 					amount: Math.round(amount * 100),
 					metadata: { order_id: orderId },
+					...(customerId ? { user: customerId } : {}),
 				});
 				const tracker = (
 					(session.data as IDataObject | undefined)?.tracker as IDataObject | undefined
@@ -885,13 +889,11 @@ export class Safepay implements INodeType {
 					['redirect_url', redirectUrl],
 					['cancel_url', cancelUrl],
 				];
-				// Optional: attach the payment to an existing Safepay customer
 				if (customerId) parameters.push(['user_id', customerId]);
-				const query = toQuery(parameters);
 
 				returnData.push({
 					json: {
-						checkoutUrl: `${checkoutUrl}?${query}`,
+						checkoutUrl: `${checkoutUrl}?${toQuery(parameters)}`,
 						tracker,
 						orderId,
 						customerId: customerId || null,
