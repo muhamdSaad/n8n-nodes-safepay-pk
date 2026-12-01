@@ -18,6 +18,13 @@ const SUBSCRIPTION_ACTIONS = [
 	'resumeSubscription',
 ];
 
+// Explains why a refund or void was rejected, based on the tracker state
+const REJECTION_REASONS: Record<string, string> = {
+	TRACKER_STARTED: 'The payment has not been completed yet',
+	TRACKER_REFUNDED: 'The payment has already been refunded',
+	TRACKER_VOIDED: 'The payment has already been voided',
+};
+
 const toQuery = (parameters: string[][]) =>
 	parameters.map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
 
@@ -348,12 +355,14 @@ export class Safepay implements INodeType {
 					method: 'GET' | 'POST' | 'PUT',
 					path: string,
 					body?: IDataObject,
+					extra?: Partial<IHttpRequestOptions>,
 				) => {
 					const options: IHttpRequestOptions = {
 						method,
 						url: `${apiUrl}${path}`,
 						body,
 						json: true,
+						...extra,
 					};
 					try {
 						return (await this.helpers.httpRequestWithAuthentication.call(
@@ -476,33 +485,74 @@ export class Safepay implements INodeType {
 
 				if (operation === 'refundPayment' || operation === 'voidPayment') {
 					const trackerId = id('tracker', 'Tracker');
-					let payload: IDataObject;
+					let body: IDataObject;
 
 					if (operation === 'refundPayment') {
-						payload = {
+						body = {
 							currency: this.getNodeParameter('currency', i) as string,
 							// Safepay expects the lowest denomination (paisa or cents)
 							amount: Math.round(positiveAmount() * 100),
 						};
 					} else {
-						payload = { kind: this.getNodeParameter('voidKind', i) as string };
+						body = { kind: this.getNodeParameter('voidKind', i) as string };
 					}
 
 					const action = operation === 'refundPayment' ? 'refund' : 'void';
-					const response = await request('POST', `/order/payments/v3/${trackerId}/${action}`, {
-						payload,
+					// Read the status code here, so a rejection can be returned as output
+					const response = await request('POST', `/order/payments/v3/${trackerId}/${action}`, body, {
+						returnFullResponse: true,
+						ignoreHttpStatusErrors: true,
 					});
-					const data = response.data as IDataObject | undefined;
+					const statusCode = response.statusCode as number;
+					const reply = response.body as IDataObject | undefined;
+					const errors = (reply?.status as IDataObject | undefined)?.errors;
+					const safepayError = Array.isArray(errors) ? errors.join('; ') : null;
+
+					if (statusCode === 400) {
+						let state: unknown = null;
+						try {
+							const current = await request('GET', `/reporter/api/v1/payments/${trackerId}`);
+							const found = current.data as IDataObject | undefined;
+							state = ((found?.tracker ?? found) as IDataObject | undefined)?.state ?? null;
+						} catch {
+							// The rejection is still worth returning if the status lookup fails
+						}
+
+						returnData.push({
+							json: {
+								success: false,
+								tracker: text('tracker'),
+								state: state as string | null,
+								message: REJECTION_REASONS[state as string] ?? 'Safepay rejected the request',
+								safepayError,
+								environment,
+							},
+							pairedItem: { item: i },
+						});
+						continue;
+					}
+
+					if (statusCode >= 300) {
+						const details = typeof reply === 'object' && reply !== null ? reply : {};
+						throw new NodeApiError(this.getNode(), details as JsonObject, {
+							httpCode: String(statusCode),
+							description: safepayError ?? undefined,
+							itemIndex: i,
+						});
+					}
+
+					const data = reply?.data as IDataObject | undefined;
 					const details = (data?.tracker ?? data) as IDataObject | undefined;
 
 					returnData.push({
 						json: {
+							success: true,
 							tracker: text('tracker'),
 							state: details?.state ?? null,
 							...(operation === 'refundPayment'
 								? {
 									refundAmount: this.getNodeParameter('amount', i) as number,
-									currency: payload.currency,
+									currency: body.currency,
 								}
 								: {}),
 							environment,
