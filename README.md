@@ -128,6 +128,7 @@ Illustrative output:
 ```json
 [
   {
+    "success": true,
     "tracker": "track_00000000-0000-0000-0000-000000000000",
     "state": "TRACKER_PARTIAL_REFUND",
     "refundAmount": 500,
@@ -151,8 +152,28 @@ Illustrative output:
 ```json
 [
   {
+    "success": true,
     "tracker": "track_00000000-0000-0000-0000-000000000000",
     "state": "TRACKER_VOIDED",
+    "environment": "sandbox"
+  }
+]
+```
+
+### Rejected refunds and voids
+
+If Safepay rejects a Refund or Void as a bad request (HTTP 400), the node returns the reason as output and the workflow continues. Check `success` before any step that depends on the money being returned, for example with an IF node. Other errors still stop the node.
+
+Example output for a payment that has not been completed:
+
+```json
+[
+  {
+    "success": false,
+    "tracker": "track_00000000-0000-0000-0000-000000000000",
+    "state": "TRACKER_STARTED",
+    "message": "The payment has not been completed yet",
+    "safepayError": "Error text sent by Safepay",
     "environment": "sandbox"
   }
 ]
