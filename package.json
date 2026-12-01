@@ -1,6 +1,6 @@
 {
     "name": "n8n-nodes-safepay-pk",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "description": "n8n community node for Safepay payments in Pakistan",
     "license": "MIT",
     "homepage": "https://github.com/muhamdSaad/n8n-nodes-safepay-pk",
