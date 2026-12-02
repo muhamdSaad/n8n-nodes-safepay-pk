@@ -143,6 +143,12 @@ export class Safepay implements INodeType {
 						description: 'Create a hosted payment page link',
 					},
 					{
+						name: 'Get Many',
+						value: 'getManyPayments',
+						action: 'Get many payments',
+						description: 'List your payments, for example for daily reports',
+					},
+					{
 						name: 'Get Payment Status',
 						value: 'getPaymentStatus',
 						action: 'Get a payment status',
@@ -582,7 +588,7 @@ export class Safepay implements INodeType {
 				type: 'collection',
 				placeholder: 'Add Option',
 				default: {},
-				displayOptions: { show: { operation: ['getManyCustomers'] } },
+				displayOptions: { show: { operation: ['getManyCustomers', 'getManyPayments'] } },
 				options: [
 					{
 						displayName: 'Limit',
@@ -598,7 +604,26 @@ export class Safepay implements INodeType {
 						type: 'number',
 						typeOptions: { minValue: 1 },
 						default: 1,
-						description: 'Which page of customers to return',
+						description: 'Which page to return',
+					},
+					{
+						displayName: 'Filters',
+						name: 'filters',
+						type: 'fixedCollection',
+						typeOptions: { multipleValues: true },
+						placeholder: 'Add Filter',
+						default: {},
+						description: 'Extra filters sent to Safepay, such as a date range. Use the names from the Safepay API reference. Only used by Payment Get Many.',
+						options: [
+							{
+								displayName: 'Filter',
+								name: 'filter',
+								values: [
+									{ displayName: 'Name', name: 'name', type: 'string', default: '' },
+									{ displayName: 'Value', name: 'value', type: 'string', default: '' },
+								],
+							},
+						],
 					},
 				],
 			},
@@ -1022,18 +1047,29 @@ export class Safepay implements INodeType {
 					continue;
 				}
 
-				if (operation === 'getManyCustomers') {
+				if (operation === 'getManyCustomers' || operation === 'getManyPayments') {
 					const options = this.getNodeParameter('listOptions', i, {}) as IDataObject;
 					// Safepay requires both values, so use the defaults when none are set
+					// Safepay allows at most 30 payments per page
+					const maxLimit = operation === 'getManyPayments' ? 30 : Infinity;
 					const qs: IDataObject = {
-						limit: Number(options.limit) || 50,
+						limit: Math.min(Number(options.limit) || 50, maxLimit),
 						page: Number(options.page) || 1,
 					};
 
-					const full = await request('GET', '/user/customers/v1/', undefined, {
-						...FULL_RESPONSE,
-						qs,
-					});
+					if (operation === 'getManyPayments') {
+						const filters = (options.filters as IDataObject | undefined)?.filter as
+							| IDataObject[]
+							| undefined;
+						for (const filter of filters ?? []) {
+							const name = String(filter.name ?? '').trim();
+							if (name && name !== 'limit' && name !== 'page') qs[name] = String(filter.value ?? '');
+						}
+					}
+
+					const path =
+						operation === 'getManyCustomers' ? '/user/customers/v1/' : '/reporter/api/v2/payments';
+					const full = await request('GET', path, undefined, { ...FULL_RESPONSE, qs });
 					const statusCode = full.statusCode as number;
 					const response = (
 						typeof full.body === 'object' && full.body !== null ? full.body : {}
@@ -1041,7 +1077,12 @@ export class Safepay implements INodeType {
 
 					if (statusCode >= 300) {
 						const errors = (response.status as IDataObject | undefined)?.errors;
-						const safepayError = Array.isArray(errors) ? errors.join('; ') : null;
+						// Safepay reports list errors either as status.errors or as a plain message
+						const safepayError = Array.isArray(errors)
+							? errors.join('; ')
+							: typeof response.message === 'string'
+								? response.message
+								: null;
 
 						// Wrong credentials affect every request, so stop the node
 						if (statusCode === 401 || statusCode === 403) {
@@ -1058,6 +1099,8 @@ export class Safepay implements INodeType {
 								statusCode,
 								message: 'Safepay rejected the request',
 								safepayError,
+								safepayResponse: typeof full.body === 'string' ? full.body.slice(0, 500) : response,
+								sentQuery: qs,
 								environment,
 							},
 							pairedItem: { item: i },
@@ -1074,9 +1117,9 @@ export class Safepay implements INodeType {
 							: undefined;
 
 					if (Array.isArray(list)) {
-						for (const customer of list as IDataObject[]) {
+						for (const entry of list as IDataObject[]) {
 							returnData.push({
-								json: { ...customer, environment },
+								json: { ...entry, environment },
 								pairedItem: { item: i },
 							});
 						}
