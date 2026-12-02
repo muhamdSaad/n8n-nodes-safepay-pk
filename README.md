@@ -55,6 +55,7 @@ Creates a hosted payment page for a single order.
 | Amount | Amount in normal units (`1500` means Rs 1,500 and so on) |
 | Currency | `PKR`, `USD`, `AED`, `SAR`, `GBP`, `EUR` or `CAD`. Your Safepay account must support the one you choose |
 | Order ID | Your own order or invoice number |
+| Customer ID | Optional. The `token` returned by Customer → Create (`cus_...`), used to pre-fill the checkout page |
 | Success URL | Where the customer goes after paying |
 | Cancel URL | Where the customer goes after cancelling |
 
@@ -66,6 +67,7 @@ Example output:
     "checkoutUrl": "https://sandbox.api.getsafepay.com/embedded/?environment=sandbox&tracker=track_00000000-0000-0000-0000-000000000000&tbt=TOKEN&source=hosted&redirect_url=https%3A%2F%2Fexample.com%2Fsuccess&cancel_url=https%3A%2F%2Fexample.com%2Fcancel",
     "tracker": "track_00000000-0000-0000-0000-000000000000",
     "orderId": "ORDER-1001",
+    "customerId": null,
     "amount": 1500,
     "currency": "PKR",
     "environment": "sandbox"
@@ -198,7 +200,35 @@ Both return the customer data sent by Safepay, plus `environment`.
 | Resume | Subscription ID | Resumes a paused subscription |
 | Cancel | Subscription ID | Cancels immediately. A canceled subscription cannot be resumed |
 
-Create plans in Safepay first, then use the plan ID here. Operations other than Create Checkout Link return the data sent by Safepay, plus `environment`.
+Create plans in Safepay first, then use the plan ID here. Get returns the data sent by Safepay, plus `environment`. Pause, Resume and Cancel return the same data plus `"success": true`.
+
+Which actions Safepay accepts depends on the subscription's status:
+
+| Action | Works when the subscription is |
+|---|---|
+| Pause | Not already paused |
+| Resume | Paused |
+| Cancel | Trialing, incomplete or active. A paused subscription must be resumed first |
+
+### Rejected subscription actions
+
+If Safepay rejects a Pause, Resume or Cancel, the node returns the reason as output and the workflow continues. Check `success` before any step that depends on the change, for example with an IF node. Wrong credentials (401 or 403) still stop the node.
+
+```json
+[
+  {
+    "success": false,
+    "subscriptionId": "sub_00000000-0000-0000-0000-000000000000",
+    "status": "ACTIVE",
+    "statusCode": 500,
+    "message": "The subscription is ACTIVE. Only a paused subscription can be resumed",
+    "safepayError": null,
+    "environment": "sandbox"
+  }
+]
+```
+
+`status` is the subscription's current status, and is `null` if it could not be read. `statusCode` is the HTTP status Safepay returned.
 
 Illustrative output of Create Checkout Link:
 

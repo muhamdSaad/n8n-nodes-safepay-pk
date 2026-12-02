@@ -25,7 +25,31 @@ const REJECTION_REASONS: Record<string, string> = {
 	TRACKER_VOIDED: 'The payment has already been voided',
 };
 
-const EMPTY_JSON = { body: '{}', headers: { 'Content-Type': 'application/json' } };
+// Read the status code in the node, so a rejection can be returned as output
+const FULL_RESPONSE = { returnFullResponse: true, ignoreHttpStatusErrors: true };
+
+// n8n leaves out an empty object body, so send "{}" as text
+const EMPTY_JSON_BODY = {
+	...FULL_RESPONSE,
+	body: '{}',
+	headers: { 'Content-Type': 'application/json' },
+};
+
+// Explains why a subscription action was rejected, based on its current status
+const subscriptionRejection = (operation: string, status: string | null): string => {
+	if (!status) return 'Safepay rejected the request';
+	if (operation === 'resumeSubscription') {
+		return `The subscription is ${status}. Only a paused subscription can be resumed`;
+	}
+	if (operation === 'pauseSubscription') {
+		return status === 'PAUSED'
+			? 'The subscription is already paused. Resume it before pausing it again'
+			: `The subscription is ${status} and cannot be paused`;
+	}
+	return status === 'PAUSED'
+		? 'A paused subscription cannot be canceled. Resume it first'
+		: `The subscription is ${status}. Only trialing, incomplete or active subscriptions can be canceled`;
+};
 
 const toQuery = (parameters: string[][]) =>
 	parameters.map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
@@ -650,11 +674,13 @@ export class Safepay implements INodeType {
 				};
 
 				// Returns the data object of a Safepay response as the output item
-				const output = (response: IDataObject) => {
+				const output = (response: IDataObject, extra: IDataObject = {}) => {
 					const data = response?.data ?? response;
 					const isObject = typeof data === 'object' && data !== null && !Array.isArray(data);
 					returnData.push({
-						json: isObject ? { ...(data as IDataObject), environment } : { data, environment },
+						json: isObject
+							? { ...extra, ...(data as IDataObject), environment }
+							: { ...extra, data, environment },
 						pairedItem: { item: i },
 					});
 				};
@@ -684,18 +710,74 @@ export class Safepay implements INodeType {
 
 					if (operation === 'getSubscription') {
 						output(await request('GET', path));
-					} else if (operation === 'cancelSubscription') {
-						output(await request('POST', `${path}/cancel`, undefined, EMPTY_JSON));
-					} else if (operation === 'resumeSubscription') {
-						output(await request('PUT', `${path}/resumption`, undefined, EMPTY_JSON));
-					} else {
-						const behavior = this.getNodeParameter('pauseBehavior', i) as string;
-						output(
-							await request('PUT', path, {
-								pause_collection: { payment_collection_behavior: behavior },
-							}),
-						);
+						continue;
 					}
+
+					const send =
+						operation === 'cancelSubscription'
+							? request('POST', `${path}/cancel`, undefined, EMPTY_JSON_BODY)
+							: operation === 'resumeSubscription'
+								? request('PUT', `${path}/resumption`, undefined, EMPTY_JSON_BODY)
+								: request(
+									'PUT',
+									path,
+									{
+										pause_collection: {
+											payment_collection_behavior: this.getNodeParameter(
+												'pauseBehavior',
+												i,
+											) as string,
+										},
+									},
+									FULL_RESPONSE,
+								);
+					const response = await send;
+					const statusCode = response.statusCode as number;
+					const reply = (
+						typeof response.body === 'object' && response.body !== null ? response.body : {}
+					) as IDataObject;
+
+					if (statusCode < 300) {
+						output(reply, { success: true });
+						continue;
+					}
+
+					const errors = (reply.status as IDataObject | undefined)?.errors;
+					const safepayError = Array.isArray(errors) ? errors.join('; ') : null;
+
+					// Wrong credentials affect every request, so stop the node
+					if (statusCode === 401 || statusCode === 403) {
+						throw new NodeApiError(this.getNode(), reply as JsonObject, {
+							httpCode: String(statusCode),
+							description: safepayError ?? undefined,
+							itemIndex: i,
+						});
+					}
+
+					let status: string | null = null;
+					try {
+						const current = await request('GET', path);
+						const found = current.data as IDataObject | undefined;
+						status =
+							(((found?.subscription ?? found) as IDataObject | undefined)?.status as
+								| string
+								| undefined) ?? null;
+					} catch {
+						// The rejection is still worth returning if the status lookup fails
+					}
+
+					returnData.push({
+						json: {
+							success: false,
+							subscriptionId: text('subscriptionId'),
+							status,
+							statusCode,
+							message: subscriptionRejection(operation, status),
+							safepayError,
+							environment,
+						},
+						pairedItem: { item: i },
+					});
 					continue;
 				}
 
