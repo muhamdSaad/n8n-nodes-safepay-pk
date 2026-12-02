@@ -1434,7 +1434,7 @@ export class Safepay implements INodeType {
 				const orderId = text('orderId');
 				const redirectUrl = text('redirectUrl');
 				const cancelUrl = text('cancelUrl');
-				// Optional: links a saved customer to the payment
+				// Optional: pre-fills the checkout page with a saved customer
 				const customerId = text('checkoutCustomerId');
 
 				// 1. Create the payment session (tracker)
@@ -1446,7 +1446,6 @@ export class Safepay implements INodeType {
 					// Safepay expects the lowest denomination (paisa or cents)
 					amount: Math.round(amount * 100),
 					metadata: { order_id: orderId },
-					...(customerId ? { user: customerId } : {}),
 				});
 				const tracker = (
 					(session.data as IDataObject | undefined)?.tracker as IDataObject | undefined
