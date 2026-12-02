@@ -51,6 +51,12 @@ const subscriptionRejection = (operation: string, status: string | null): string
 		: `The subscription is ${status}. Only trialing, incomplete or active subscriptions can be canceled`;
 };
 
+// Explains why a customer request was rejected
+const customerRejection = (statusCode: number): string =>
+	statusCode === 404
+		? 'No customer was found with this ID'
+		: 'Safepay rejected the request. The customer may not exist or may have been deleted';
+
 const toQuery = (parameters: string[][]) =>
 	parameters.map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
 
@@ -97,10 +103,28 @@ export class Safepay implements INodeType {
 						description: 'Create a new customer',
 					},
 					{
+						name: 'Delete',
+						value: 'deleteCustomer',
+						action: 'Delete a customer',
+						description: 'Permanently delete a customer. This cannot be undone.',
+					},
+					{
 						name: 'Get',
 						value: 'getCustomer',
 						action: 'Get a customer',
 						description: 'Get the details of a customer',
+					},
+					{
+						name: 'Get Many',
+						value: 'getManyCustomers',
+						action: 'Get many customers',
+						description: 'List your customers',
+					},
+					{
+						name: 'Update',
+						value: 'updateCustomer',
+						action: 'Update a customer',
+						description: 'Change the details of a customer',
 					},
 				],
 				default: 'createCustomer',
@@ -277,7 +301,306 @@ export class Safepay implements INodeType {
 				default: '',
 				required: true,
 				placeholder: 'cus_...',
-				displayOptions: { show: { operation: ['getCustomer'] } },
+				displayOptions: {
+					show: { operation: ['getCustomer', 'updateCustomer', 'deleteCustomer'] },
+				},
+			},
+			{
+				displayName: 'Update Fields',
+				name: 'updateFields',
+				type: 'collection',
+				placeholder: 'Add Field',
+				default: {},
+				description: 'Fields you leave out stay unchanged',
+				displayOptions: { show: { operation: ['updateCustomer'] } },
+				options: [
+					{
+						displayName: 'Country',
+						name: 'country',
+						type: 'options',
+						options: [
+							{ name: "Afghanistan", value: "AF" },
+							{ name: "Åland Islands", value: "AX" },
+							{ name: "Albania", value: "AL" },
+							{ name: "Algeria", value: "DZ" },
+							{ name: "American Samoa", value: "AS" },
+							{ name: "Andorra", value: "AD" },
+							{ name: "Angola", value: "AO" },
+							{ name: "Anguilla", value: "AI" },
+							{ name: "Antigua and Barbuda", value: "AG" },
+							{ name: "Argentina", value: "AR" },
+							{ name: "Armenia", value: "AM" },
+							{ name: "Aruba", value: "AW" },
+							{ name: "Australia", value: "AU" },
+							{ name: "Austria", value: "AT" },
+							{ name: "Azerbaijan", value: "AZ" },
+							{ name: "Bahamas", value: "BS" },
+							{ name: "Bahrain", value: "BH" },
+							{ name: "Bangladesh", value: "BD" },
+							{ name: "Barbados", value: "BB" },
+							{ name: "Belarus", value: "BY" },
+							{ name: "Belgium", value: "BE" },
+							{ name: "Belize", value: "BZ" },
+							{ name: "Benin", value: "BJ" },
+							{ name: "Bermuda", value: "BM" },
+							{ name: "Bhutan", value: "BT" },
+							{ name: "Bolivia", value: "BO" },
+							{ name: "Bosnia and Herzegovina", value: "BA" },
+							{ name: "Botswana", value: "BW" },
+							{ name: "Brazil", value: "BR" },
+							{ name: "British Indian Ocean Territory", value: "IO" },
+							{ name: "British Virgin Islands", value: "VG" },
+							{ name: "Brunei", value: "BN" },
+							{ name: "Bulgaria", value: "BG" },
+							{ name: "Burkina Faso", value: "BF" },
+							{ name: "Burundi", value: "BI" },
+							{ name: "Cambodia", value: "KH" },
+							{ name: "Cameroon", value: "CM" },
+							{ name: "Canada", value: "CA" },
+							{ name: "Cape Verde", value: "CV" },
+							{ name: "Cayman Islands", value: "KY" },
+							{ name: "Central African Republic", value: "CF" },
+							{ name: "Chad", value: "TD" },
+							{ name: "Chile", value: "CL" },
+							{ name: "China", value: "CN" },
+							{ name: "Christmas Island", value: "CX" },
+							{ name: "Cocos Islands", value: "CC" },
+							{ name: "Colombia", value: "CO" },
+							{ name: "Comoros", value: "KM" },
+							{ name: "Congo (Democratic Republic)", value: "CD" },
+							{ name: "Congo (Republic)", value: "CG" },
+							{ name: "Cook Islands", value: "CK" },
+							{ name: "Costa Rica", value: "CR" },
+							{ name: "Côte d'Ivoire", value: "CI" },
+							{ name: "Croatia", value: "HR" },
+							{ name: "Cuba", value: "CU" },
+							{ name: "Curaçao", value: "CW" },
+							{ name: "Cyprus", value: "CY" },
+							{ name: "Czech Republic", value: "CZ" },
+							{ name: "Denmark", value: "DK" },
+							{ name: "Djibouti", value: "DJ" },
+							{ name: "Dominica", value: "DM" },
+							{ name: "Dominican Republic", value: "DO" },
+							{ name: "Ecuador", value: "EC" },
+							{ name: "Egypt", value: "EG" },
+							{ name: "El Salvador", value: "SV" },
+							{ name: "Equatorial Guinea", value: "GQ" },
+							{ name: "Eritrea", value: "ER" },
+							{ name: "Estonia", value: "EE" },
+							{ name: "Ethiopia", value: "ET" },
+							{ name: "Falkland Islands", value: "FK" },
+							{ name: "Faroe Islands", value: "FO" },
+							{ name: "Fiji", value: "FJ" },
+							{ name: "Finland", value: "FI" },
+							{ name: "France", value: "FR" },
+							{ name: "French Guiana", value: "GF" },
+							{ name: "French Polynesia", value: "PF" },
+							{ name: "Gabon", value: "GA" },
+							{ name: "Gambia", value: "GM" },
+							{ name: "Georgia", value: "GE" },
+							{ name: "Germany", value: "DE" },
+							{ name: "Ghana", value: "GH" },
+							{ name: "Gibraltar", value: "GI" },
+							{ name: "Greece", value: "GR" },
+							{ name: "Greenland", value: "GL" },
+							{ name: "Grenada", value: "GD" },
+							{ name: "Guadeloupe", value: "GP" },
+							{ name: "Guam", value: "GU" },
+							{ name: "Guatemala", value: "GT" },
+							{ name: "Guernsey", value: "GG" },
+							{ name: "Guinea", value: "GN" },
+							{ name: "Guinea-Bissau", value: "GW" },
+							{ name: "Guyana", value: "GY" },
+							{ name: "Haiti", value: "HT" },
+							{ name: "Honduras", value: "HN" },
+							{ name: "Hong Kong", value: "HK" },
+							{ name: "Hungary", value: "HU" },
+							{ name: "Iceland", value: "IS" },
+							{ name: "India", value: "IN" },
+							{ name: "Indonesia", value: "ID" },
+							{ name: "Iran", value: "IR" },
+							{ name: "Iraq", value: "IQ" },
+							{ name: "Ireland", value: "IE" },
+							{ name: "Isle of Man", value: "IM" },
+							{ name: "Israel", value: "IL" },
+							{ name: "Italy", value: "IT" },
+							{ name: "Jamaica", value: "JM" },
+							{ name: "Japan", value: "JP" },
+							{ name: "Jersey", value: "JE" },
+							{ name: "Jordan", value: "JO" },
+							{ name: "Kazakhstan", value: "KZ" },
+							{ name: "Kenya", value: "KE" },
+							{ name: "Kiribati", value: "KI" },
+							{ name: "Kosovo", value: "XK" },
+							{ name: "Kuwait", value: "KW" },
+							{ name: "Kyrgyzstan", value: "KG" },
+							{ name: "Laos", value: "LA" },
+							{ name: "Latvia", value: "LV" },
+							{ name: "Lebanon", value: "LB" },
+							{ name: "Lesotho", value: "LS" },
+							{ name: "Liberia", value: "LR" },
+							{ name: "Libya", value: "LY" },
+							{ name: "Liechtenstein", value: "LI" },
+							{ name: "Lithuania", value: "LT" },
+							{ name: "Luxembourg", value: "LU" },
+							{ name: "Macau", value: "MO" },
+							{ name: "Madagascar", value: "MG" },
+							{ name: "Malawi", value: "MW" },
+							{ name: "Malaysia", value: "MY" },
+							{ name: "Maldives", value: "MV" },
+							{ name: "Mali", value: "ML" },
+							{ name: "Malta", value: "MT" },
+							{ name: "Marshall Islands", value: "MH" },
+							{ name: "Martinique", value: "MQ" },
+							{ name: "Mauritania", value: "MR" },
+							{ name: "Mauritius", value: "MU" },
+							{ name: "Mayotte", value: "YT" },
+							{ name: "Mexico", value: "MX" },
+							{ name: "Micronesia", value: "FM" },
+							{ name: "Moldova", value: "MD" },
+							{ name: "Monaco", value: "MC" },
+							{ name: "Mongolia", value: "MN" },
+							{ name: "Montenegro", value: "ME" },
+							{ name: "Montserrat", value: "MS" },
+							{ name: "Morocco", value: "MA" },
+							{ name: "Mozambique", value: "MZ" },
+							{ name: "Myanmar", value: "MM" },
+							{ name: "Namibia", value: "NA" },
+							{ name: "Nauru", value: "NR" },
+							{ name: "Nepal", value: "NP" },
+							{ name: "Netherlands", value: "NL" },
+							{ name: "New Caledonia", value: "NC" },
+							{ name: "New Zealand", value: "NZ" },
+							{ name: "Nicaragua", value: "NI" },
+							{ name: "Niger", value: "NE" },
+							{ name: "Nigeria", value: "NG" },
+							{ name: "Niue", value: "NU" },
+							{ name: "Norfolk Island", value: "NF" },
+							{ name: "North Korea", value: "KP" },
+							{ name: "North Macedonia", value: "MK" },
+							{ name: "Northern Mariana Islands", value: "MP" },
+							{ name: "Norway", value: "NO" },
+							{ name: "Oman", value: "OM" },
+							{ name: "Pakistan", value: "PK" },
+							{ name: "Palau", value: "PW" },
+							{ name: "Palestine", value: "PS" },
+							{ name: "Panama", value: "PA" },
+							{ name: "Papua New Guinea", value: "PG" },
+							{ name: "Paraguay", value: "PY" },
+							{ name: "Peru", value: "PE" },
+							{ name: "Philippines", value: "PH" },
+							{ name: "Poland", value: "PL" },
+							{ name: "Portugal", value: "PT" },
+							{ name: "Puerto Rico", value: "PR" },
+							{ name: "Qatar", value: "QA" },
+							{ name: "Réunion", value: "RE" },
+							{ name: "Romania", value: "RO" },
+							{ name: "Russia", value: "RU" },
+							{ name: "Rwanda", value: "RW" },
+							{ name: "Saint Barthélemy", value: "BL" },
+							{ name: "Saint Helena", value: "SH" },
+							{ name: "Saint Kitts and Nevis", value: "KN" },
+							{ name: "Saint Lucia", value: "LC" },
+							{ name: "Saint Martin", value: "MF" },
+							{ name: "Saint Pierre and Miquelon", value: "PM" },
+							{ name: "Saint Vincent and the Grenadines", value: "VC" },
+							{ name: "Samoa", value: "WS" },
+							{ name: "San Marino", value: "SM" },
+							{ name: "São Tomé and Príncipe", value: "ST" },
+							{ name: "Saudi Arabia", value: "SA" },
+							{ name: "Senegal", value: "SN" },
+							{ name: "Serbia", value: "RS" },
+							{ name: "Seychelles", value: "SC" },
+							{ name: "Sierra Leone", value: "SL" },
+							{ name: "Singapore", value: "SG" },
+							{ name: "Sint Maarten", value: "SX" },
+							{ name: "Slovakia", value: "SK" },
+							{ name: "Slovenia", value: "SI" },
+							{ name: "Solomon Islands", value: "SB" },
+							{ name: "Somalia", value: "SO" },
+							{ name: "South Africa", value: "ZA" },
+							{ name: "South Korea", value: "KR" },
+							{ name: "South Sudan", value: "SS" },
+							{ name: "Spain", value: "ES" },
+							{ name: "Sri Lanka", value: "LK" },
+							{ name: "Sudan", value: "SD" },
+							{ name: "Suriname", value: "SR" },
+							{ name: "Svalbard and Jan Mayen", value: "SJ" },
+							{ name: "Swaziland", value: "SZ" },
+							{ name: "Sweden", value: "SE" },
+							{ name: "Switzerland", value: "CH" },
+							{ name: "Syria", value: "SY" },
+							{ name: "Taiwan", value: "TW" },
+							{ name: "Tajikistan", value: "TJ" },
+							{ name: "Tanzania", value: "TZ" },
+							{ name: "Thailand", value: "TH" },
+							{ name: "Timor-Leste", value: "TL" },
+							{ name: "Togo", value: "TG" },
+							{ name: "Tokelau", value: "TK" },
+							{ name: "Tonga", value: "TO" },
+							{ name: "Trinidad and Tobago", value: "TT" },
+							{ name: "Tunisia", value: "TN" },
+							{ name: "Turkey", value: "TR" },
+							{ name: "Turkmenistan", value: "TM" },
+							{ name: "Turks and Caicos Islands", value: "TC" },
+							{ name: "Tuvalu", value: "TV" },
+							{ name: "U.S. Virgin Islands", value: "VI" },
+							{ name: "Uganda", value: "UG" },
+							{ name: "Ukraine", value: "UA" },
+							{ name: "United Arab Emirates", value: "AE" },
+							{ name: "United Kingdom", value: "GB" },
+							{ name: "United States", value: "US" },
+							{ name: "Uruguay", value: "UY" },
+							{ name: "Uzbekistan", value: "UZ" },
+							{ name: "Vanuatu", value: "VU" },
+							{ name: "Vatican City", value: "VA" },
+							{ name: "Venezuela", value: "VE" },
+							{ name: "Vietnam", value: "VN" },
+							{ name: "Wallis and Futuna", value: "WF" },
+							{ name: "Yemen", value: "YE" },
+							{ name: "Zambia", value: "ZM" },
+							{ name: "Zimbabwe", value: "ZW" },
+						],
+						default: 'PK',
+						description: 'Two-letter country code',
+					},
+					{ displayName: 'Email', name: 'email', type: 'string', default: '', placeholder: 'name@email.com' },
+					{ displayName: 'First Name', name: 'firstName', type: 'string', default: '' },
+					{ displayName: 'Last Name', name: 'lastName', type: 'string', default: '' },
+					{
+						displayName: 'Phone Number',
+						name: 'phoneNumber',
+						type: 'string',
+						default: '',
+						placeholder: '+923001234567',
+					},
+				],
+			},
+			{
+				displayName: 'Options',
+				name: 'listOptions',
+				type: 'collection',
+				placeholder: 'Add Option',
+				default: {},
+				displayOptions: { show: { operation: ['getManyCustomers'] } },
+				options: [
+					{
+						displayName: 'Limit',
+						name: 'limit',
+						type: 'number',
+						typeOptions: { minValue: 1 },
+						default: 50,
+						description: 'Max number of results to return',
+					},
+					{
+						displayName: 'Page',
+						name: 'page',
+						type: 'number',
+						typeOptions: { minValue: 1 },
+						default: 1,
+						description: 'Which page of customers to return',
+					},
+				],
 			},
 			{
 				displayName: 'First Name',
@@ -629,7 +952,7 @@ export class Safepay implements INodeType {
 				const operation = this.getNodeParameter('operation', i) as string;
 
 				const request = async (
-					method: 'GET' | 'POST' | 'PUT',
+					method: 'GET' | 'POST' | 'PUT' | 'DELETE',
 					path: string,
 					body?: IDataObject,
 					extra?: Partial<IHttpRequestOptions>,
@@ -699,9 +1022,145 @@ export class Safepay implements INodeType {
 					continue;
 				}
 
-				if (operation === 'getCustomer') {
+				if (operation === 'getManyCustomers') {
+					const options = this.getNodeParameter('listOptions', i, {}) as IDataObject;
+					// Safepay requires both values, so use the defaults when none are set
+					const qs: IDataObject = {
+						limit: Number(options.limit) || 50,
+						page: Number(options.page) || 1,
+					};
+
+					const full = await request('GET', '/user/customers/v1/', undefined, {
+						...FULL_RESPONSE,
+						qs,
+					});
+					const statusCode = full.statusCode as number;
+					const response = (
+						typeof full.body === 'object' && full.body !== null ? full.body : {}
+					) as IDataObject;
+
+					if (statusCode >= 300) {
+						const errors = (response.status as IDataObject | undefined)?.errors;
+						const safepayError = Array.isArray(errors) ? errors.join('; ') : null;
+
+						// Wrong credentials affect every request, so stop the node
+						if (statusCode === 401 || statusCode === 403) {
+							throw new NodeApiError(this.getNode(), response as JsonObject, {
+								httpCode: String(statusCode),
+								description: safepayError ?? undefined,
+								itemIndex: i,
+							});
+						}
+
+						returnData.push({
+							json: {
+								success: false,
+								statusCode,
+								message: 'Safepay rejected the request',
+								safepayError,
+								environment,
+							},
+							pairedItem: { item: i },
+						});
+						continue;
+					}
+
+					const data = response?.data ?? response;
+					// The list may be returned directly or inside a field of the data
+					const list = Array.isArray(data)
+						? data
+						: typeof data === 'object' && data !== null
+							? Object.values(data as IDataObject).find(Array.isArray)
+							: undefined;
+
+					if (Array.isArray(list)) {
+						for (const customer of list as IDataObject[]) {
+							returnData.push({
+								json: { ...customer, environment },
+								pairedItem: { item: i },
+							});
+						}
+					} else {
+						output(response);
+					}
+					continue;
+				}
+
+				if (
+					operation === 'getCustomer' ||
+					operation === 'updateCustomer' ||
+					operation === 'deleteCustomer'
+				) {
 					const customerId = id('customerId', 'Customer ID');
-					output(await request('GET', `/user/customers/v1/${customerId}`));
+					const path = `/user/customers/v1/${customerId}`;
+					let response: IDataObject;
+
+					if (operation === 'getCustomer') {
+						response = await request('GET', path, undefined, FULL_RESPONSE);
+					} else if (operation === 'updateCustomer') {
+						const fields = this.getNodeParameter('updateFields', i, {}) as IDataObject;
+						const names: Record<string, string> = {
+							firstName: 'first_name',
+							lastName: 'last_name',
+							email: 'email',
+							phoneNumber: 'phone_number',
+							country: 'country',
+						};
+						const body: IDataObject = {};
+						for (const [field, apiName] of Object.entries(names)) {
+							const value = String(fields[field] ?? '').trim();
+							if (value) body[apiName] = field === 'country' ? value.toUpperCase() : value;
+						}
+						if (!Object.keys(body).length) {
+							throw new NodeOperationError(
+								this.getNode(),
+								'Add at least one field to update',
+								{ itemIndex: i },
+							);
+						}
+						response = await request('PUT', path, body, FULL_RESPONSE);
+					} else {
+						response = await request('DELETE', path, undefined, FULL_RESPONSE);
+					}
+
+					const statusCode = response.statusCode as number;
+					const reply = (
+						typeof response.body === 'object' && response.body !== null ? response.body : {}
+					) as IDataObject;
+
+					if (statusCode < 300) {
+						output(reply, {
+							success: true,
+							customerId: text('customerId'),
+							...(operation === 'deleteCustomer' ? { deleted: true } : {}),
+						});
+						continue;
+					}
+
+					const errors = (reply.status as IDataObject | undefined)?.errors;
+					const safepayError = Array.isArray(errors) ? errors.join('; ') : null;
+
+					// Wrong credentials affect every request, so stop the node
+					if (statusCode === 401 || statusCode === 403) {
+						throw new NodeApiError(this.getNode(), reply as JsonObject, {
+							httpCode: String(statusCode),
+							description: safepayError ?? undefined,
+							itemIndex: i,
+						});
+					}
+
+					returnData.push({
+						json: {
+							success: false,
+							customerId: text('customerId'),
+							statusCode,
+							message:
+								customerRejection(statusCode),
+							safepayError,
+							environment,
+						},
+						pairedItem: { item: i },
+					});
 					continue;
 				}
 
