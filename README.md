@@ -40,7 +40,7 @@ Create a Safepay account, then copy your keys from the dashboard under **Develop
 
 | Resource | Operations |
 |---|---|
-| Payment | Create Checkout Link, Get Payment Status, Refund, Void |
+| Payment | Create Checkout Link, Get Many, Get Payment Status, Refund, Void |
 | Customer | Create, Get, Get Many, Update, Delete |
 | Subscription | Create Checkout Link, Get, Pause, Resume, Cancel |
 
@@ -55,7 +55,7 @@ Creates a hosted payment page for a single order.
 | Amount | Amount in normal units (`1500` means Rs 1,500 and so on) |
 | Currency | `PKR`, `USD`, `AED`, `SAR`, `GBP`, `EUR` or `CAD`. Your Safepay account must support the one you choose |
 | Order ID | Your own order or invoice number |
-| Customer ID | Optional. The `token` returned by Customer → Create (`cus_...`), used to pre-fill the checkout page |
+| Customer ID | Optional. The `token` returned by Customer → Create (`cus_...`). Pre-fills the checkout page with that customer's details |
 | Success URL | Where the customer goes after paying |
 | Cancel URL | Where the customer goes after cancelling |
 
@@ -76,6 +76,20 @@ Example output:
 ```
 
 The node returns the link without opening or sending it. Share it with your customer using any other node. The link expires after about an hour.
+
+### Get Many
+
+Lists your payments, for example for daily reports or to reconcile orders. Returns one item per payment, with the data sent by Safepay, plus `environment`.
+
+| Option | Description |
+|---|---|
+| Limit | Number of payments to return. Default 50, but Safepay allows at most 30 per page, so larger values are reduced to 30 |
+| Page | Which page to return. Default 1 |
+| Filters | Extra filters sent to Safepay as name and value pairs, such as a date range. Use the names from the Safepay API reference |
+
+To read more than 30 payments, run the node again with the next page number, for example in a loop.
+
+If Safepay rejects the request, the node returns `success: false` with the status code and Safepay's message, and the workflow continues. Wrong credentials (401 or 403) still stop the node.
 
 ### Get Payment Status
 
