@@ -41,7 +41,7 @@ Create a Safepay account, then copy your keys from the dashboard under **Develop
 | Resource | Operations |
 |---|---|
 | Payment | Create Checkout Link, Get Payment Status, Refund, Void |
-| Customer | Create, Get |
+| Customer | Create, Get, Get Many, Update, Delete |
 | Subscription | Create Checkout Link, Get, Pause, Resume, Cancel |
 
 > The node can be used as an AI agent tool. Review which operations an agent can reach before connecting it, because refunds, voids and cancellations change real payments in production.
@@ -183,12 +183,32 @@ Example output for a payment that has not been completed:
 
 ### Customers
 
-| Operation | Parameters |
-|---|---|
-| Create | First Name, Last Name, Email, Phone Number, Country |
-| Get | Customer ID |
+| Operation | Parameters | Result |
+|---|---|---|
+| Create | First Name, Last Name, Email, Phone Number, Country | The new customer |
+| Get | Customer ID | The customer |
+| Get Many | Limit (default 50) and Page (default 1), both optional | One item per customer |
+| Update | Customer ID, Update Fields | The updated customer. Fields you leave out stay unchanged |
+| Delete | Customer ID | `success` and `deleted` |
 
-Both return the customer data sent by Safepay, plus `environment`.
+Results include the customer data sent by Safepay, plus `environment`. Get, Update and Delete also return `"success": true`. Get Many returns no items when there are no customers.
+
+> **Delete is permanent.** If you connect this node to an AI agent, check which operations it can reach.
+
+If Safepay rejects a Get, Update or Delete (for example, an unknown or deleted customer ID), the node returns the reason as output and the workflow continues. Check `success` first, for example with an IF node. Wrong credentials still stop the node.
+
+```json
+[
+  {
+    "success": false,
+    "customerId": "cus_00000000-0000-0000-0000-000000000000",
+    "statusCode": 404,
+    "message": "No customer was found with this ID",
+    "safepayError": null,
+    "environment": "sandbox"
+  }
+]
+```
 
 ### Subscriptions
 
