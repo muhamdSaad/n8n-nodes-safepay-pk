@@ -85,7 +85,21 @@ Lists your payments, for example for daily reports or to reconcile orders. Retur
 |---|---|
 | Limit | Number of payments to return. Default 50, but Safepay allows at most 30 per page, so larger values are reduced to 30 |
 | Page | Which page to return. Default 1 |
-| Filters | Extra filters sent to Safepay as name and value pairs, such as a date range. Use the names from the Safepay API reference |
+
+Under **Filters** you can narrow the list. All filters are optional and combine.
+
+| Filter | Description |
+|---|---|
+| States | Only payments in the selected states: Authorized, Cancelled, Disputed, Enrolled, Failed Authentication, Paid, Partially Refunded, Refunded, Reversed, Started or Voided. Leave empty for all. **Paid** means the payment was completed |
+| Start Date | Only payments from this date and time |
+| End Date | Only payments up to this date and time |
+| Minimum Amount | Only payments from this amount, in normal units (`2000` means Rs 2,000) |
+| Maximum Amount | Only payments up to this amount, in normal units |
+| Sort Order | Newest First (default) or Oldest First |
+
+For a daily report, set Start Date and End Date to the start and end of the day. Dates use the time zone of your n8n instance.
+
+Each item is a payment as sent by Safepay. Safepay's secret key, which is included in every payment, is removed from the output.
 
 To read more than 30 payments, run the node again with the next page number, for example in a loop.
 
