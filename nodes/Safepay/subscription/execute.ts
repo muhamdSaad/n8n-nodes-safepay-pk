@@ -1,6 +1,7 @@
 import type { IDataObject } from 'n8n-workflow';
 import { EMPTY_JSON_BODY, FULL_RESPONSE } from '../shared/constants';
 import { type SafepayContext, errorsOf, isAuthFailure, toQuery } from '../shared/context';
+import { listItems, pageQuery } from '../shared/list';
 
 // Explains why a subscription action was rejected, based on its current status
 const subscriptionRejection = (operation: string, status: string | null): string => {
@@ -100,8 +101,20 @@ async function changeSubscription(ctx: SafepayContext, path: string) {
 	});
 }
 
+async function getManySubscriptions(ctx: SafepayContext) {
+	const qs = pageQuery(ctx);
+	const filters = ctx.param<IDataObject>('subscriptionFilters', {});
+
+	((filters.statuses as string[] | undefined) ?? []).forEach((status, index) => {
+		qs[`statuses[${index}]`] = status;
+	});
+
+	await listItems(ctx, '/client/subscriptions/v1/search', qs);
+}
+
 export async function executeSubscription(ctx: SafepayContext): Promise<void> {
 	if (ctx.operation === 'createSubscriptionLink') return createSubscriptionLink(ctx);
+	if (ctx.operation === 'getManySubscriptions') return getManySubscriptions(ctx);
 
 	const path = `/client/subscriptions/v1/${ctx.id('subscriptionId', 'Subscription ID')}`;
 

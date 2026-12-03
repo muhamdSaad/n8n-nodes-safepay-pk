@@ -1,5 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
-import { redirectFields } from '../shared/fields';
+import { listOptionsField, redirectFields } from '../shared/fields';
 
 export const SUBSCRIPTION_ACTIONS = [
 	'cancelSubscription',
@@ -33,6 +33,12 @@ export const subscriptionDescription: INodeProperties[] = [
 				value: 'getSubscription',
 				action: 'Get a subscription',
 				description: 'Get the details of a subscription',
+			},
+			{
+				name: 'Get Many',
+				value: 'getManySubscriptions',
+				action: 'Get many subscriptions',
+				description: 'List your subscriptions',
 			},
 			{
 				name: 'Pause',
@@ -89,5 +95,34 @@ export const subscriptionDescription: INodeProperties[] = [
 		default: 'KEEP_AS_READY',
 		description: 'How Safepay treats payments while the subscription is paused',
 		displayOptions: { show: { operation: ['pauseSubscription'] } },
+	},
+	listOptionsField('getManySubscriptions'),
+	{
+		displayName: 'Filters',
+		name: 'subscriptionFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: { show: { operation: ['getManySubscriptions'] } },
+		options: [
+			{
+				displayName: 'Statuses',
+				name: 'statuses',
+				type: 'multiOptions',
+				options: [
+					{ name: 'Active', value: 'ACTIVE' },
+					{ name: 'Cancelled', value: 'CANCELED' },
+					{ name: 'Ended', value: 'ENDED' },
+					{ name: 'Incomplete', value: 'INCOMPLETE' },
+					{ name: 'Incomplete Expired', value: 'INCOMPLETE_EXPIRED' },
+					{ name: 'Past Due', value: 'PAST_DUE' },
+					{ name: 'Paused', value: 'PAUSED' },
+					{ name: 'Trialing', value: 'TRIALING' },
+					{ name: 'Unpaid', value: 'UNPAID' },
+				],
+				default: [],
+				description: 'Only subscriptions with these statuses. Leave empty for all.',
+			},
+		],
 	},
 ];
