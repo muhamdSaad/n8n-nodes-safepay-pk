@@ -1,4 +1,14 @@
-import type { INodeProperties } from 'n8n-workflow';
+import type { INodeProperties, INodePropertyOptions } from 'n8n-workflow';
+
+export const CURRENCIES: INodePropertyOptions[] = [
+	{ name: 'British Pound Sterling (GBP)', value: 'GBP' },
+	{ name: 'Canadian Dollar (CAD)', value: 'CAD' },
+	{ name: 'Euro (EUR)', value: 'EUR' },
+	{ name: 'Pakistani Rupee (PKR)', value: 'PKR' },
+	{ name: 'Saudi Riyal (SAR)', value: 'SAR' },
+	{ name: 'United Arab Emirates Dirham (AED)', value: 'AED' },
+	{ name: 'United States Dollar (USD)', value: 'USD' },
+];
 
 // Success and Cancel URL, used by every checkout link operation
 export const redirectFields = (operation: string): INodeProperties[] => [

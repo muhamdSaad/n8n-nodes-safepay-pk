@@ -12,6 +12,8 @@ import { customerDescription } from './customer/description';
 import { executeCustomer } from './customer/execute';
 import { paymentDescription } from './payment/description';
 import { executePayment } from './payment/execute';
+import { planDescription } from './plan/description';
+import { executePlan } from './plan/execute';
 import { type ResourceHandler, type SafepayConfig, createContext } from './shared/context';
 import { subscriptionDescription } from './subscription/description';
 import { executeSubscription } from './subscription/execute';
@@ -19,6 +21,7 @@ import { executeSubscription } from './subscription/execute';
 const HANDLERS: Record<string, ResourceHandler> = {
 	customer: executeCustomer,
 	payment: executePayment,
+	plan: executePlan,
 	subscription: executeSubscription,
 };
 
@@ -47,12 +50,14 @@ export class Safepay implements INodeType {
 				options: [
 					{ name: 'Customer', value: 'customer' },
 					{ name: 'Payment', value: 'payment' },
+					{ name: 'Plan', value: 'plan' },
 					{ name: 'Subscription', value: 'subscription' },
 				],
 				default: 'payment',
 			},
 			...customerDescription,
 			...paymentDescription,
+			...planDescription,
 			...subscriptionDescription,
 		],
 	};

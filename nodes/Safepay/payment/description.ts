@@ -1,5 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
-import { listOptionsField, redirectFields } from '../shared/fields';
+import { CURRENCIES, listOptionsField, redirectFields } from '../shared/fields';
 
 export const paymentDescription: INodeProperties[] = [
 	{
@@ -56,15 +56,7 @@ export const paymentDescription: INodeProperties[] = [
 		displayName: 'Currency',
 		name: 'currency',
 		type: 'options',
-		options: [
-			{ name: 'British Pound Sterling (GBP)', value: 'GBP' },
-			{ name: 'Canadian Dollar (CAD)', value: 'CAD' },
-			{ name: 'Euro (EUR)', value: 'EUR' },
-			{ name: 'Pakistani Rupee (PKR)', value: 'PKR' },
-			{ name: 'Saudi Riyal (SAR)', value: 'SAR' },
-			{ name: 'United Arab Emirates Dirham (AED)', value: 'AED' },
-			{ name: 'United States Dollar (USD)', value: 'USD' },
-		],
+		options: CURRENCIES,
 		default: 'PKR',
 		displayOptions: { show: { operation: ['createCheckoutLink', 'refundPayment'] } },
 	},
