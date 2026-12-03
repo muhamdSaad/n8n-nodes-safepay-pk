@@ -42,7 +42,7 @@ Create a Safepay account, then copy your keys from the dashboard under **Develop
 |---|---|
 | Payment | Create Checkout Link, Get Many, Get Payment Status, Refund, Void |
 | Customer | Create, Get, Get Many, Update, Delete |
-| Subscription | Create Checkout Link, Get, Pause, Resume, Cancel |
+| Subscription | Create Checkout Link, Get, Get Many, Pause, Resume, Cancel |
 
 > The node can be used as an AI agent tool. Review which operations an agent can reach before connecting it, because refunds, voids and cancellations change real payments in production.
 
@@ -244,9 +244,12 @@ If Safepay rejects a Get, Update or Delete (for example, an unknown or deleted c
 |---|---|---|
 | Create Checkout Link | Plan ID, Success URL, Cancel URL, Reference (optional) | A link where a customer subscribes to the plan |
 | Get | Subscription ID | Subscription data |
+| Get Many | Limit (default 50), Page (default 1) and a Statuses filter, all optional | One item per subscription |
 | Pause | Subscription ID, Pause Behavior | Pauses payment collection |
 | Resume | Subscription ID | Resumes a paused subscription |
 | Cancel | Subscription ID | Cancels immediately. A canceled subscription cannot be resumed |
+
+Get Many lists your subscriptions, so you don't need to know their IDs. Under **Filters**, select one or more statuses: Active, Cancelled, Ended, Incomplete, Incomplete Expired, Past Due, Paused, Trialing or Unpaid. Leave it empty to list all. To read more than one page, run the node again with the next page number.
 
 Create plans in Safepay first, then use the plan ID here. Get returns the data sent by Safepay, plus `environment`. Pause, Resume and Cancel return the same data plus `"success": true`.
 
