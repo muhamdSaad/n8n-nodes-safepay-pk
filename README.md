@@ -92,6 +92,7 @@ Under **Filters** you can narrow the list. All filters are optional and combine.
 | Filter | Description |
 |---|---|
 | States | Only payments in the selected states: Authorized, Cancelled, Disputed, Enrolled, Failed Authentication, Paid, Partially Refunded, Refunded, Reversed, Started or Voided. Leave empty for all. **Paid** means the payment was completed |
+| Modes | Only payments of the selected types: Card on File, Instrument, Payment, Payment (Raw), Subscription or Unscheduled Card on File. Select **Subscription** to list subscription charges. Leave empty for all |
 | Order ID | Only payments for this order ID, as set in Create Checkout Link |
 | Customer Email | Only payments made with this email address |
 | Start Date | Only payments from this date and time |
