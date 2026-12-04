@@ -73,6 +73,9 @@ async function getManyPayments(ctx: SafepayContext) {
 	((filters.states as string[] | undefined) ?? []).forEach((state, index) => {
 		qs[`states[${index}]`] = state;
 	});
+	((filters.modes as string[] | undefined) ?? []).forEach((mode, index) => {
+		qs[`modes[${index}]`] = mode;
+	});
 	if (filters.direction) qs.direction = String(filters.direction);
 
 	const customerEmail = String(filters.customerEmail ?? '').trim();

@@ -149,6 +149,25 @@ export const paymentDescription: INodeProperties[] = [
 					'Only payments from this amount, in normal units, for example 2000 for Rs 2,000',
 			},
 			{
+				displayName: 'Modes',
+				name: 'modes',
+				type: 'multiOptions',
+				options: [
+					{ name: 'Card on File', value: 'cof' },
+					{ name: 'Instrument', value: 'instrument' },
+					{ name: 'Payment', value: 'payment', description: 'One time payments' },
+					{ name: 'Payment (Raw)', value: 'payment-raw' },
+					{
+						name: 'Subscription',
+						value: 'subscription',
+						description: 'Charges made by a subscription',
+					},
+					{ name: 'Unscheduled Card on File', value: 'unscheduled_cof' },
+				],
+				default: [],
+				description: 'Only payments of these types. Leave empty for all types.',
+			},
+			{
 				displayName: 'Order ID',
 				name: 'orderId',
 				type: 'string',
