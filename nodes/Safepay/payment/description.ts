@@ -116,6 +116,14 @@ export const paymentDescription: INodeProperties[] = [
 		displayOptions: { show: { operation: ['getManyPayments'] } },
 		options: [
 			{
+				displayName: 'Customer Email',
+				name: 'customerEmail',
+				type: 'string',
+				default: '',
+				placeholder: 'name@email.com',
+				description: 'Only payments made with this email address',
+			},
+			{
 				displayName: 'End Date',
 				name: 'endDate',
 				type: 'dateTime',
@@ -139,6 +147,13 @@ export const paymentDescription: INodeProperties[] = [
 				default: 0,
 				description:
 					'Only payments from this amount, in normal units, for example 2000 for Rs 2,000',
+			},
+			{
+				displayName: 'Order ID',
+				name: 'orderId',
+				type: 'string',
+				default: '',
+				description: 'Only payments for this order ID, as set in Create Checkout Link',
 			},
 			{
 				displayName: 'Sort Order',

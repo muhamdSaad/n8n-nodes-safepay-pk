@@ -75,6 +75,16 @@ async function getManyPayments(ctx: SafepayContext) {
 	});
 	if (filters.direction) qs.direction = String(filters.direction);
 
+	const customerEmail = String(filters.customerEmail ?? '').trim();
+	if (customerEmail) qs.customer_email = customerEmail;
+
+	// Safepay stores the order ID as payment metadata
+	const orderId = String(filters.orderId ?? '').trim();
+	if (orderId) {
+		qs['meta_keys[0]'] = 'order_id';
+		qs['meta_values[0]'] = orderId;
+	}
+
 	// Safepay expects the lowest denomination (paisa or cents)
 	for (const [field, name] of [
 		['minAmount', 'amount_lower'],
@@ -127,10 +137,10 @@ async function refundOrVoid(ctx: SafepayContext) {
 
 	const body: IDataObject = isRefund
 		? {
-				currency: ctx.param<string>('currency'),
-				// Safepay expects the lowest denomination (paisa or cents)
-				amount: Math.round(ctx.positiveAmount() * 100),
-			}
+			currency: ctx.param<string>('currency'),
+			// Safepay expects the lowest denomination (paisa or cents)
+			amount: Math.round(ctx.positiveAmount() * 100),
+		}
 		: { kind: ctx.param<string>('voidKind') };
 
 	// Read the status code here, so a rejection can be returned as output
