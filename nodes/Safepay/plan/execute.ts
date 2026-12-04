@@ -7,20 +7,47 @@ import { listItems, pageQuery } from '../shared/list';
 const planError = (reply: IDataObject): string | null =>
 	errorsOf(reply) ?? (typeof reply.message === 'string' ? reply.message : null);
 
-async function getPlan(ctx: SafepayContext) {
-	const response = await ctx.request(
-		'GET',
-		`/client/plans/v1/${ctx.id('planId', 'Plan ID')}/`,
-		undefined,
-		FULL_RESPONSE,
-	);
+const UPDATE_FIELDS: Record<string, string> = {
+	active: 'active',
+	description: 'description',
+	name: 'name',
+	product: 'product',
+	trialDays: 'trial_period_days',
+};
+
+// Get, Update and Delete work on one plan and share their rejection handling
+async function managePlan(ctx: SafepayContext) {
+	const path = `/client/plans/v1/${ctx.id('planId', 'Plan ID')}/`;
+	let response: IDataObject;
+
+	if (ctx.operation === 'getPlan') {
+		response = await ctx.request('GET', path, undefined, FULL_RESPONSE);
+	} else if (ctx.operation === 'updatePlan') {
+		const fields = ctx.param<IDataObject>('planUpdateFields', {});
+		const body: IDataObject = { plan_id: ctx.text('planId') };
+		let changes = 0;
+		for (const [field, apiName] of Object.entries(UPDATE_FIELDS)) {
+			if (fields[field] === undefined) continue;
+			body[apiName] = field === 'trialDays' ? Number(fields[field]) : fields[field];
+			changes++;
+		}
+		if (!changes) throw ctx.error('Add at least one field to update');
+		response = await ctx.request('PUT', path, body, FULL_RESPONSE);
+	} else {
+		response = await ctx.request('DELETE', path, undefined, FULL_RESPONSE);
+	}
+
 	const statusCode = response.statusCode as number;
 	const reply = (
 		typeof response.body === 'object' && response.body !== null ? response.body : {}
 	) as IDataObject;
 
 	if (statusCode < 300) {
-		ctx.output(reply, { success: true, planId: ctx.text('planId') });
+		ctx.output(reply, {
+			success: true,
+			planId: ctx.text('planId'),
+			...(ctx.operation === 'deletePlan' ? { deleted: true } : {}),
+		});
 		return;
 	}
 
@@ -33,9 +60,7 @@ async function getPlan(ctx: SafepayContext) {
 		planId: ctx.text('planId'),
 		statusCode,
 		message:
-			statusCode === 404
-				? 'No plan was found with this ID'
-				: 'Safepay rejected the request. The plan may not exist',
+			statusCode === 404 ? 'No plan was found with this ID' : 'Safepay rejected the request',
 		safepayError,
 		environment: ctx.environment,
 	});
@@ -58,9 +83,9 @@ async function createPlan(ctx: SafepayContext) {
 			type: ctx.param<string>('planType'),
 			...(isRecurring
 				? {
-					interval: ctx.param<string>('planInterval'),
-					interval_count: ctx.param<number>('planIntervalCount'),
-				}
+						interval: ctx.param<string>('planInterval'),
+						interval_count: ctx.param<number>('planIntervalCount'),
+					}
 				: {}),
 			trial_period_days: ctx.param<number>('planTrialDays'),
 			description: String(extra.description ?? ''),
@@ -100,7 +125,9 @@ export async function executePlan(ctx: SafepayContext): Promise<void> {
 		case 'createPlan':
 			return createPlan(ctx);
 		case 'getPlan':
-			return getPlan(ctx);
+		case 'updatePlan':
+		case 'deletePlan':
+			return managePlan(ctx);
 		case 'getManyPlans':
 			return listItems(ctx, '/client/plans/v1/search', pageQuery(ctx));
 		default:
