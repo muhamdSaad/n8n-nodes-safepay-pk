@@ -42,6 +42,7 @@ Create a Safepay account, then copy your keys from the dashboard under **Develop
 |---|---|
 | Payment | Create Checkout Link, Get Many, Get Payment Status, Refund, Void |
 | Customer | Create, Get, Get Many, Update, Delete |
+| Plan | Create, Get, Get Many, Update, Delete |
 | Subscription | Create Checkout Link, Get, Get Many, Pause, Resume, Cancel |
 
 > The node can be used as an AI agent tool. Review which operations an agent can reach before connecting it, because refunds, voids and cancellations change real payments in production.
@@ -91,6 +92,8 @@ Under **Filters** you can narrow the list. All filters are optional and combine.
 | Filter | Description |
 |---|---|
 | States | Only payments in the selected states: Authorized, Cancelled, Disputed, Enrolled, Failed Authentication, Paid, Partially Refunded, Refunded, Reversed, Started or Voided. Leave empty for all. **Paid** means the payment was completed |
+| Order ID | Only payments for this order ID, as set in Create Checkout Link |
+| Customer Email | Only payments made with this email address |
 | Start Date | Only payments from this date and time |
 | End Date | Only payments up to this date and time |
 | Minimum Amount | Only payments from this amount, in normal units (`2000` means Rs 2,000) |
@@ -237,6 +240,26 @@ If Safepay rejects a Get, Update or Delete (for example, an unknown or deleted c
   }
 ]
 ```
+
+### Plans
+
+A plan defines what a customer pays and how often. Customers subscribe to a plan through a subscription checkout link.
+
+| Operation | Parameters | Result |
+|---|---|---|
+| Create | Name, Price, Currency, Product ID, Type, Trial Period (Days), Active, and for recurring plans Interval and Interval Count. Optional: Billing Cycles (recurring only) and Description | The new plan |
+| Get | Plan ID | The plan |
+| Get Many | Limit (default 50) and Page (default 1), both optional | One item per plan |
+| Update | Plan ID, Update Fields (Active, Description, Name, Product ID, Trial Period) | The updated plan. Fields you leave out stay unchanged |
+| Delete | Plan ID | `success` and `deleted` |
+
+Price is in normal units (`1500` means Rs 1,500). Type is **Recurring** or **One Time**. A one time plan has no interval or billing cycles, so those fields only appear for recurring plans. Product ID is a name of your choice for the product the plan belongs to. Use the plan's ID from the result as the Plan ID in Subscription → Create Checkout Link.
+
+Trial period and active changes apply only to new subscriptions. To stop new subscriptions without deleting a plan, use Update with Active turned off.
+
+> **Delete removes the plan in Safepay.** If you connect this node to an AI agent, check which operations it can reach.
+
+If Safepay rejects a Create, Get, Update or Delete (for example, an unknown plan ID), the node returns `success: false` with Safepay's message, and the workflow continues. Wrong credentials (401 or 403) still stop the node.
 
 ### Subscriptions
 
