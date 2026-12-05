@@ -106,6 +106,14 @@ export const subscriptionDescription: INodeProperties[] = [
 		displayOptions: { show: { operation: ['getManySubscriptions'] } },
 		options: [
 			{
+				displayName: 'Plan ID',
+				name: 'planId',
+				type: 'string',
+				default: '',
+				placeholder: 'plan_…',
+				description: 'Only subscriptions on this plan',
+			},
+			{
 				displayName: 'Statuses',
 				name: 'statuses',
 				type: 'multiOptions',

@@ -56,15 +56,15 @@ async function changeSubscription(ctx: SafepayContext, path: string) {
 			: ctx.operation === 'resumeSubscription'
 				? await ctx.request('PUT', `${path}/resumption`, undefined, EMPTY_JSON_BODY)
 				: await ctx.request(
-						'PUT',
-						path,
-						{
-							pause_collection: {
-								payment_collection_behavior: ctx.param<string>('pauseBehavior'),
-							},
+					'PUT',
+					path,
+					{
+						pause_collection: {
+							payment_collection_behavior: ctx.param<string>('pauseBehavior'),
 						},
-						FULL_RESPONSE,
-					);
+					},
+					FULL_RESPONSE,
+				);
 	const statusCode = response.statusCode as number;
 	const reply = (
 		typeof response.body === 'object' && response.body !== null ? response.body : {}
@@ -108,6 +108,9 @@ async function getManySubscriptions(ctx: SafepayContext) {
 	((filters.statuses as string[] | undefined) ?? []).forEach((status, index) => {
 		qs[`statuses[${index}]`] = status;
 	});
+
+	const planId = String(filters.planId ?? '').trim();
+	if (planId) qs['plan_ids[0]'] = planId;
 
 	await listItems(ctx, '/client/subscriptions/v1/search', qs);
 }
