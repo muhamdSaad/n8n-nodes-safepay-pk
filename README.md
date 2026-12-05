@@ -10,6 +10,16 @@ An [n8n](https://n8n.io) community node for accepting payments in Pakistan with 
 - [Installation](#installation)
 - [Credentials](#credentials)
 - [Safepay node](#safepay-node)
+  - [Create Checkout Link](#create-checkout-link)
+  - [Get Many payments](#get-many)
+  - [Get Payment Status](#get-payment-status)
+  - [Refund](#refund)
+  - [Void](#void)
+  - [Rejected refunds and voids](#rejected-refunds-and-voids)
+  - [Customers](#customers)
+  - [Plans](#plans)
+  - [Subscriptions](#subscriptions)
+  - [Rejected subscription actions](#rejected-subscription-actions)
 - [Safepay Trigger node](#safepay-trigger-node)
 - [Verifying payments](#verifying-payments)
 - [Resources](#resources)
@@ -94,6 +104,7 @@ Under **Filters** you can narrow the list. All filters are optional and combine.
 | States | Only payments in the selected states: Authorized, Cancelled, Disputed, Enrolled, Failed Authentication, Paid, Partially Refunded, Refunded, Reversed, Started or Voided. Leave empty for all. **Paid** means the payment was completed |
 | Modes | Only payments of the selected types: Card on File, Instrument, Payment, Payment (Raw), Subscription or Unscheduled Card on File. Select **Subscription** to list subscription charges. Leave empty for all |
 | Order ID | Only payments for this order ID, as set in Create Checkout Link |
+| Last Four Digits | Only payments made with a card ending in these four digits (for example `1005`) |
 | Card BIN | Only payments made with a card starting with these digits (for example `520000`) |
 | Customer Email | Only payments made with this email address |
 | Start Date | Only payments from this date and time |
