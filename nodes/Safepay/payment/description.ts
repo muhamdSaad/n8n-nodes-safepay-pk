@@ -116,6 +116,14 @@ export const paymentDescription: INodeProperties[] = [
 		displayOptions: { show: { operation: ['getManyPayments'] } },
 		options: [
 			{
+				displayName: 'Card BIN',
+				name: 'bin',
+				type: 'string',
+				default: '',
+				placeholder: '520000',
+				description: 'Only payments made with a card starting with these digits (the BIN)',
+			},
+			{
 				displayName: 'Customer Email',
 				name: 'customerEmail',
 				type: 'string',

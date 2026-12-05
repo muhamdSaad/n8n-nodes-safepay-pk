@@ -78,6 +78,9 @@ async function getManyPayments(ctx: SafepayContext) {
 	});
 	if (filters.direction) qs.direction = String(filters.direction);
 
+	const bin = String(filters.bin ?? '').trim();
+	if (bin) qs.bin = bin;
+
 	const customerEmail = String(filters.customerEmail ?? '').trim();
 	if (customerEmail) qs.customer_email = customerEmail;
 
