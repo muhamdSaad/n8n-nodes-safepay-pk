@@ -112,8 +112,9 @@ Under **Filters** you can narrow the list. All filters are optional and combine.
 | Minimum Amount | Only payments from this amount, in normal units (`2000` means Rs 2,000) |
 | Maximum Amount | Only payments up to this amount, in normal units |
 | Sort Order | Newest First (default) or Oldest First |
+| Time Zone | The time zone your Start Date and End Date are in, for example `Asia/Karachi`. Leave on Default to use the workflow's time zone. Dates that already include an offset are not changed |
 
-For a daily report, set Start Date and End Date to the start and end of the day. Dates use the time zone of your n8n instance.
+For a daily report, set Start Date and End Date to the start and end of the day. Dates use the workflow's time zone unless you pick another in **Time Zone**.
 
 Each item is a payment as sent by Safepay. Safepay's secret key, which is included in every payment, is removed from the output.
 
