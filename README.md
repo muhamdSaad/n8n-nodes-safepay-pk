@@ -268,7 +268,7 @@ If Safepay rejects a Create, Get, Update or Delete (for example, an unknown plan
 |---|---|---|
 | Create Checkout Link | Plan ID, Success URL, Cancel URL, Reference (optional) | A link where a customer subscribes to the plan |
 | Get | Subscription ID | Subscription data |
-| Get Many | Limit (default 50), Page (default 1) and a Statuses filter, all optional | One item per subscription |
+| Get Many | Limit (default 50), Page (default 1) and Statuses and Plan ID filters, all optional | One item per subscription |
 | Pause | Subscription ID, Pause Behavior | Pauses payment collection |
 | Resume | Subscription ID | Resumes a paused subscription |
 | Cancel | Subscription ID | Cancels immediately. A canceled subscription cannot be resumed |
