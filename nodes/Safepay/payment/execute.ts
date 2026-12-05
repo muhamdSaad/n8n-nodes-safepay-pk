@@ -1,5 +1,6 @@
 import type { IDataObject } from 'n8n-workflow';
 import { FULL_RESPONSE } from '../shared/constants';
+import { toUnixSeconds } from '../shared/dates';
 import { type SafepayContext, errorsOf, toQuery } from '../shared/context';
 import { listItems, pageQuery } from '../shared/list';
 
@@ -104,15 +105,16 @@ async function getManyPayments(ctx: SafepayContext) {
 	}
 
 	// Safepay expects dates as Unix time in seconds
+	const timeZone = String(filters.timezone || ctx.timezone);
 	for (const [field, label, name] of [
 		['startDate', 'Start Date', 'start_at'],
 		['endDate', 'End Date', 'end_at'],
 	]) {
 		const value = String(filters[field] ?? '').trim();
 		if (!value) continue;
-		const time = new Date(value).getTime();
-		if (Number.isNaN(time)) throw ctx.error(`${label} is not a valid date`);
-		qs[name] = Math.floor(time / 1000);
+		const seconds = toUnixSeconds(value, timeZone);
+		if (Number.isNaN(seconds)) throw ctx.error(`${label} is not a valid date`);
+		qs[name] = seconds;
 	}
 
 	await listItems(ctx, '/reporter/api/v2/payments', qs);

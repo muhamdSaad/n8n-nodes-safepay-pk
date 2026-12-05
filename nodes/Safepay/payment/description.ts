@@ -1,5 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { CURRENCIES, listOptionsField, redirectFields } from '../shared/fields';
+import timezones from '../shared/timezones';
 
 export const paymentDescription: INodeProperties[] = [
 	{
@@ -234,6 +235,15 @@ export const paymentDescription: INodeProperties[] = [
 				],
 				default: [],
 				description: 'Only payments in these states. Leave empty for all states.',
+			},
+			{
+				displayName: 'Time Zone',
+				name: 'timezone',
+				type: 'options',
+				options: timezones,
+				default: '',
+				description:
+					'The time zone the Start Date and End Date are in. Dates that already include an offset are not changed.',
 			},
 		],
 	},

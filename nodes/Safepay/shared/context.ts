@@ -21,6 +21,8 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 // Everything a resource handler needs to process one input item
 export interface SafepayContext extends SafepayConfig {
 	operation: string;
+	// The workflow's time zone, used to read dates that carry no offset
+	timezone: string;
 	request: (
 		method: HttpMethod,
 		path: string,
@@ -73,6 +75,7 @@ export function createContext(
 	return {
 		...config,
 		operation,
+		timezone: executeFunctions.getTimezone(),
 		param,
 		text,
 		error,
