@@ -81,6 +81,9 @@ async function getManyPayments(ctx: SafepayContext) {
 	const bin = String(filters.bin ?? '').trim();
 	if (bin) qs.bin = bin;
 
+	const lastFour = String(filters.lastFour ?? '').trim();
+	if (lastFour) qs.last_four = lastFour;
+
 	const customerEmail = String(filters.customerEmail ?? '').trim();
 	if (customerEmail) qs.customer_email = customerEmail;
 
@@ -143,10 +146,10 @@ async function refundOrVoid(ctx: SafepayContext) {
 
 	const body: IDataObject = isRefund
 		? {
-			currency: ctx.param<string>('currency'),
-			// Safepay expects the lowest denomination (paisa or cents)
-			amount: Math.round(ctx.positiveAmount() * 100),
-		}
+				currency: ctx.param<string>('currency'),
+				// Safepay expects the lowest denomination (paisa or cents)
+				amount: Math.round(ctx.positiveAmount() * 100),
+			}
 		: { kind: ctx.param<string>('voidKind') };
 
 	// Read the status code here, so a rejection can be returned as output

@@ -139,6 +139,14 @@ export const paymentDescription: INodeProperties[] = [
 				description: 'Only payments up to this date and time',
 			},
 			{
+				displayName: 'Last Four Digits',
+				name: 'lastFour',
+				type: 'string',
+				default: '',
+				placeholder: '1005',
+				description: 'Only payments made with a card ending in these four digits',
+			},
+			{
 				displayName: 'Maximum Amount',
 				name: 'maxAmount',
 				type: 'number',
